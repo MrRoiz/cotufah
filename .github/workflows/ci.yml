@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   checks:
-    name: Biome and types
+    name: Biome, types and tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -29,6 +29,9 @@ jobs:
 
       - name: Typecheck
         run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
 
   release:
     name: Release and deploy

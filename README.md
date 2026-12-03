@@ -59,11 +59,28 @@ does not.
 | `pnpm preview` | Serve the build locally |
 | `pnpm run deploy` | Build and deploy with Wrangler |
 | `pnpm typecheck` | `tsc --noEmit` |
+| `pnpm test` | Vitest unit tests (`vitest run`) |
 | `pnpm check` | Biome format + lint (`--write` fixes) |
 | `pnpm lint` / `pnpm format` | Biome lint / format only |
 | `pnpm generate-routes` | Regenerate `src/routeTree.gen.ts` (usually automatic) |
 
-There is no test runner yet: verification is Biome, `tsc` and a production build.
+### Tests
+
+Unit tests use [Vitest](https://vitest.dev) and cover the pure logic: how a bill splits and
+settles, paid marks and edits, reading typed amounts, and share links. They include the
+tricky nights (circular debts, people left out, leftover pesos, the biggest bill the app
+allows) plus 500 seeded random bills checked against the settling invariants.
+
+A tested module is a folder with its tests beside it:
+
+```
+src/bills/settlement/
+├─ index.ts   # the code, still imported as @/bills/settlement
+└─ test.ts    # its tests
+```
+
+Run `pnpm test`; CI runs it on every push. UI flows are not covered yet (Playwright is
+planned). [`AGENTS.md`](./AGENTS.md#testing) has the conventions for adding tests.
 
 ## How it's built
 
@@ -106,7 +123,8 @@ behaviour.
 ### Releases
 
 Commits follow Conventional Commits, and Husky runs Biome and the typecheck before each
-commit. On every push to `master`, GitHub Actions runs the same checks; if they pass,
+commit. On every push, GitHub Actions runs those checks plus the unit tests; on `master`, if
+they pass,
 semantic-release bumps the version in `package.json`, commits
 `chore(release): x.y.z [skip ci]`, tags it and deploys with `pnpm run deploy`. Nothing is
 published to npm. The current version is shown in the app's Settings.

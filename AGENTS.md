@@ -29,6 +29,7 @@ device test — see [Roadmap](#roadmap).
 ```bash
 pnpm dev            # vite dev; falls back to :3001+ if 3000 is taken
 pnpm typecheck      # tsc --noEmit
+pnpm test           # vitest run (unit tests; also run in CI)
 pnpm check          # biome check (format + lint + import order)
 pnpm build          # vite build -> dist/ (Cloudflare Worker)
 pnpm run deploy     # vite build + wrangler deploy
@@ -37,6 +38,37 @@ pnpm preview        # serve the built Worker locally
 
 `pnpm check --write` fixes formatting. There are no custom build guards — the rules
 below are conventions, reviewed by hand.
+
+## Testing
+
+Vitest runs the unit tests (`pnpm test`, config in `vitest.config.ts`, which only adds the
+`@/` alias, none of the app's Vite plugins). CI runs it after Biome and the typecheck, and a
+failing test blocks the release. The Husky pre-commit hook does not run it, so run it before
+handing work off.
+
+- **Tests sit next to what they test.** A module with tests is a folder: `<module>/index.ts`
+  holds the code and `<module>/test.ts` its tests, so imports stay the same
+  (`@/bills/settlement` → `bills/settlement/index.ts` + `bills/settlement/test.ts`). When a
+  flat module (`foo.ts`) gets its first test, it becomes `foo/index.ts` + `foo/test.ts` in the
+  same change. Vitest only collects files named `test.ts`.
+- **Pure logic only.** Unit tests cover the domain modules: maths, rules, parsing, codecs.
+  Components, hooks and browser flows wait for the Playwright suite (M8).
+- **Write the case as a person would tell it.** `bills/test-bill.ts` builds a bill from names
+  (`paid: { Ana: 150_000 }`, `among: ["Ana", "Beto"]`) and reads transfers back as
+  `"Caro → Ana 50000"`. It validates through `billSchema`, so a fixture the app could never
+  store fails loudly. Test-only helpers like it are never imported by app code.
+- **Tricky cases go in as regressions.** A split, settle or parsing bug gets a named test in
+  the module's `test.ts` before the fix. `bills/settlement/test.ts` also runs 500 seeded
+  random bills against the invariants (balances sum to zero, doing every transfer leaves
+  everyone even, at most one transfer fewer than the people who are not even); a failing
+  seed replays exactly.
+
+| Module | What its `test.ts` pins down |
+|---|---|
+| `bills/settlement/` | splits and leftovers, balances, greedy transfers, random-bill invariants |
+| `bills/bill-edits/` | paid marks, settling, undo, reopen, stale marks after an edit, ids |
+| `bills/money/` | reading typed amounts (COP and USD), formatting, round trips |
+| `bills/share-bill/` | share-link round trips, QR size, rejecting broken or hostile links |
 
 ## Non-negotiables
 
@@ -117,11 +149,12 @@ src/
 │  └─ screens/{decks-screen,deck-editor-screen,deck-import-screen}.tsx
 ├─ bills/                 # Cuentas: split a bill between the crew (at /bills)
 │  ├─ contract.ts         # zod bill schema + limits (the storage and share boundary)
-│  ├─ money.ts            # currencies, formatMoney, parseAmount
-│  ├─ settlement.ts       # balances, splitAmount, greedy settling, transfer keys
-│  ├─ bill-edits.ts       # pure bill → bill edits: people, expenses, paid marks, undo
+│  ├─ money/              # currencies, formatMoney, parseAmount (+ test.ts)
+│  ├─ settlement/         # balances, splitAmount, greedy settling, transfer keys (+ test.ts)
+│  ├─ bill-edits/         # pure bill → bill edits: people, expenses, paid marks, undo (+ test.ts)
 │  ├─ saved-bills.ts      # localStorage store (`app.bills`) + createBill
-│  ├─ share-bill.ts       # deflate + base64url share payload
+│  ├─ share-bill/         # deflate + base64url share payload (+ test.ts)
+│  ├─ test-bill.ts        # test-only builder: bills written with names
 │  ├─ people.ts           # findPerson (name + seat), leftOutNames
 │  ├─ {bill-money,format-day,settle-status,split-summary,write-error}.ts
 │  ├─ components/{bill-card,bill-editor,bill-not-found,bills-empty,people-field}.tsx
@@ -193,8 +226,8 @@ The domain's own modules stay at its root, because they are what the folder is a
 `contract.ts` + `categories.ts` (the data shape and its taxonomy), `last-round.ts`,
 `assign-spies.ts`, `validate-player-name.ts`, `duration-label.ts`, the deck modules
 (`custom-decks.ts`, `share-deck.ts`, `merge-words.ts`, `pack-icons.ts`,
-`get-round-fn.ts`) and the bill modules (`contract.ts`, `money.ts`, `settlement.ts`,
-`bill-edits.ts`, `saved-bills.ts`, `share-bill.ts`). Low-level helpers shared by several domains
+`get-round-fn.ts`) and the bill modules (`contract.ts`, `money/`, `settlement/`,
+`bill-edits/`, `saved-bills.ts`, `share-bill/`). Low-level helpers shared by several domains
 live below their consumers in `lib/` (`sound`, `haptic`, `motion-sensor`, `pick`, `utils`,
 `local-list-store`, `deflate`, `base64url`, `new-id`, `share-link`).
 `ui/` is a flat primitive library and stays flat on purpose.
@@ -242,9 +275,9 @@ never imports from another game folder — if spy needs it, it goes to `games/`,
 | add a themed pack | `data/packs/{es,en}.ts` + `decks/categories.ts` (the only pack list) + `i18n/{en,es}.ts` + `decks/pack-icons.ts`. The zod pack schema derives its keys from the taxonomy. |
 | fix the deck or bill share QR | `ui/share-link-sheet.tsx` (both share sheets wrap it), `lib/share-link.ts` (size limits) |
 | fix custom deck storage | `decks/custom-decks.ts` (built on `lib/local-list-store.ts`) |
-| change how a bill splits or settles | `bills/settlement.ts` (math), `bills/bill-edits.ts` (rules) |
+| change how a bill splits or settles | `bills/settlement/` (math), `bills/bill-edits/` (rules); add the tricky case to their `test.ts` |
 | change a bills screen | `bills/screens/*`, `bills/components/*` |
-| add a currency | `bills/money.ts` (`currencies`, `defaultCurrency`, `fractionDigits`) |
+| add a currency | `bills/money/` (`currencies`, `defaultCurrency`, `fractionDigits`) |
 | change what a URL renders | `routes/**` (each adapter imports its screen) |
 | add game three | `games/<slug>/` with the four folders + `data/<slug>/{es,en}.ts` + `config/games.ts` (the slug tuple) + `games/games.ts` (entry + gradient) + `styles.css` (three `--game-<slug>-*` tokens) + `server/decks.server.ts` + i18n `games.<slug>` + two route files. The zod game enums in `decks/contract.ts` and `decks/get-round-fn.ts` derive from the tuple. |
 | edit the marketing page | `landing/components/*` |
@@ -416,7 +449,7 @@ Then `pnpm check --write && pnpm typecheck`.
 
 ## Verification before handing anything off
 
-1. `pnpm typecheck && pnpm check` — clean.
+1. `pnpm typecheck && pnpm check && pnpm test` — clean.
 2. `pnpm build` — succeeds; confirm the styleguide still 404s in production.
 3. Smoke the built Worker: `pnpm build && pnpm preview`.
 4. Check SSR HTML: real content (not an empty shell), `<html lang>` matches the URL,

@@ -1,6 +1,6 @@
 # Cotufah
 
-![Cotufah: one phone for the whole crew. Spy and Charades party games.](public/readme-hero.png)
+![Cotufah: one phone for the whole crew. Spy and Charades party games, and Bills to split the check.](public/readme-hero.png)
 
 **[Play at cotufah.com](https://cotufah.com)** · [Report a bug](https://github.com/MrRoiz/cotufah/issues)
 

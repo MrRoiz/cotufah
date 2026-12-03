@@ -17,11 +17,15 @@ import { Route as LangAboutRouteImport } from './routes/$lang/about'
 import { Route as LangLegalRouteImport } from './routes/$lang/legal'
 import { Route as DevTokensRouteImport } from './routes/dev/tokens'
 import { Route as LangAppSettingsRouteImport } from './routes/$lang/_app/settings'
+import { Route as LangAppBillsIndexRouteImport } from './routes/$lang/_app/bills/index'
+import { Route as LangAppBillsImportRouteImport } from './routes/$lang/_app/bills/import'
 import { Route as LangAppDecksIndexRouteImport } from './routes/$lang/_app/decks/index'
 import { Route as LangAppDecksDeckIdRouteImport } from './routes/$lang/_app/decks/$deckId'
 import { Route as LangAppDecksImportRouteImport } from './routes/$lang/_app/decks/import'
 import { Route as LangAppDecksNewRouteImport } from './routes/$lang/_app/decks/new'
 import { Route as LangAppGamesIndexRouteImport } from './routes/$lang/_app/games/index'
+import { Route as LangAppBillsBillIdIndexRouteImport } from './routes/$lang/_app/bills/$billId/index'
+import { Route as LangAppBillsBillIdSettleRouteImport } from './routes/$lang/_app/bills/$billId/settle'
 import { Route as LangAppGamesCharadesPlayRouteImport } from './routes/$lang/_app/games/charades/play'
 import { Route as LangAppGamesCharadesSetupRouteImport } from './routes/$lang/_app/games/charades/setup'
 import { Route as LangAppGamesSpyPlayRouteImport } from './routes/$lang/_app/games/spy/play'
@@ -66,6 +70,16 @@ const LangAppSettingsRoute = LangAppSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => LangAppRoute,
 } as any)
+const LangAppBillsIndexRoute = LangAppBillsIndexRouteImport.update({
+  id: '/bills/',
+  path: '/bills/',
+  getParentRoute: () => LangAppRoute,
+} as any)
+const LangAppBillsImportRoute = LangAppBillsImportRouteImport.update({
+  id: '/bills/import',
+  path: '/bills/import',
+  getParentRoute: () => LangAppRoute,
+} as any)
 const LangAppDecksIndexRoute = LangAppDecksIndexRouteImport.update({
   id: '/decks/',
   path: '/decks/',
@@ -91,6 +105,17 @@ const LangAppGamesIndexRoute = LangAppGamesIndexRouteImport.update({
   path: '/games/',
   getParentRoute: () => LangAppRoute,
 } as any)
+const LangAppBillsBillIdIndexRoute = LangAppBillsBillIdIndexRouteImport.update({
+  id: '/bills/$billId/',
+  path: '/bills/$billId/',
+  getParentRoute: () => LangAppRoute,
+} as any)
+const LangAppBillsBillIdSettleRoute =
+  LangAppBillsBillIdSettleRouteImport.update({
+    id: '/bills/$billId/settle',
+    path: '/bills/$billId/settle',
+    getParentRoute: () => LangAppRoute,
+  } as any)
 const LangAppGamesCharadesPlayRoute =
   LangAppGamesCharadesPlayRouteImport.update({
     id: '/games/charades/play',
@@ -122,15 +147,19 @@ export interface FileRoutesByFullPath {
   '/dev/tokens': typeof DevTokensRoute
   '/$lang/': typeof LangIndexRoute
   '/$lang/settings': typeof LangAppSettingsRoute
+  '/$lang/bills/import': typeof LangAppBillsImportRoute
   '/$lang/decks/$deckId': typeof LangAppDecksDeckIdRoute
   '/$lang/decks/import': typeof LangAppDecksImportRoute
   '/$lang/decks/new': typeof LangAppDecksNewRoute
+  '/$lang/bills/': typeof LangAppBillsIndexRoute
   '/$lang/decks/': typeof LangAppDecksIndexRoute
   '/$lang/games/': typeof LangAppGamesIndexRoute
+  '/$lang/bills/$billId/settle': typeof LangAppBillsBillIdSettleRoute
   '/$lang/games/charades/play': typeof LangAppGamesCharadesPlayRoute
   '/$lang/games/charades/setup': typeof LangAppGamesCharadesSetupRoute
   '/$lang/games/spy/play': typeof LangAppGamesSpyPlayRoute
   '/$lang/games/spy/setup': typeof LangAppGamesSpySetupRoute
+  '/$lang/bills/$billId/': typeof LangAppBillsBillIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -139,15 +168,19 @@ export interface FileRoutesByTo {
   '/$lang/legal': typeof LangLegalRoute
   '/dev/tokens': typeof DevTokensRoute
   '/$lang/settings': typeof LangAppSettingsRoute
+  '/$lang/bills/import': typeof LangAppBillsImportRoute
   '/$lang/decks/$deckId': typeof LangAppDecksDeckIdRoute
   '/$lang/decks/import': typeof LangAppDecksImportRoute
   '/$lang/decks/new': typeof LangAppDecksNewRoute
+  '/$lang/bills': typeof LangAppBillsIndexRoute
   '/$lang/decks': typeof LangAppDecksIndexRoute
   '/$lang/games': typeof LangAppGamesIndexRoute
+  '/$lang/bills/$billId/settle': typeof LangAppBillsBillIdSettleRoute
   '/$lang/games/charades/play': typeof LangAppGamesCharadesPlayRoute
   '/$lang/games/charades/setup': typeof LangAppGamesCharadesSetupRoute
   '/$lang/games/spy/play': typeof LangAppGamesSpyPlayRoute
   '/$lang/games/spy/setup': typeof LangAppGamesSpySetupRoute
+  '/$lang/bills/$billId': typeof LangAppBillsBillIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -159,15 +192,19 @@ export interface FileRoutesById {
   '/dev/tokens': typeof DevTokensRoute
   '/$lang/': typeof LangIndexRoute
   '/$lang/_app/settings': typeof LangAppSettingsRoute
+  '/$lang/_app/bills/import': typeof LangAppBillsImportRoute
   '/$lang/_app/decks/$deckId': typeof LangAppDecksDeckIdRoute
   '/$lang/_app/decks/import': typeof LangAppDecksImportRoute
   '/$lang/_app/decks/new': typeof LangAppDecksNewRoute
+  '/$lang/_app/bills/': typeof LangAppBillsIndexRoute
   '/$lang/_app/decks/': typeof LangAppDecksIndexRoute
   '/$lang/_app/games/': typeof LangAppGamesIndexRoute
+  '/$lang/_app/bills/$billId/settle': typeof LangAppBillsBillIdSettleRoute
   '/$lang/_app/games/charades/play': typeof LangAppGamesCharadesPlayRoute
   '/$lang/_app/games/charades/setup': typeof LangAppGamesCharadesSetupRoute
   '/$lang/_app/games/spy/play': typeof LangAppGamesSpyPlayRoute
   '/$lang/_app/games/spy/setup': typeof LangAppGamesSpySetupRoute
+  '/$lang/_app/bills/$billId/': typeof LangAppBillsBillIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -179,15 +216,19 @@ export interface FileRouteTypes {
     | '/dev/tokens'
     | '/$lang/'
     | '/$lang/settings'
+    | '/$lang/bills/import'
     | '/$lang/decks/$deckId'
     | '/$lang/decks/import'
     | '/$lang/decks/new'
+    | '/$lang/bills/'
     | '/$lang/decks/'
     | '/$lang/games/'
+    | '/$lang/bills/$billId/settle'
     | '/$lang/games/charades/play'
     | '/$lang/games/charades/setup'
     | '/$lang/games/spy/play'
     | '/$lang/games/spy/setup'
+    | '/$lang/bills/$billId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -196,15 +237,19 @@ export interface FileRouteTypes {
     | '/$lang/legal'
     | '/dev/tokens'
     | '/$lang/settings'
+    | '/$lang/bills/import'
     | '/$lang/decks/$deckId'
     | '/$lang/decks/import'
     | '/$lang/decks/new'
+    | '/$lang/bills'
     | '/$lang/decks'
     | '/$lang/games'
+    | '/$lang/bills/$billId/settle'
     | '/$lang/games/charades/play'
     | '/$lang/games/charades/setup'
     | '/$lang/games/spy/play'
     | '/$lang/games/spy/setup'
+    | '/$lang/bills/$billId'
   id:
     | '__root__'
     | '/'
@@ -215,15 +260,19 @@ export interface FileRouteTypes {
     | '/dev/tokens'
     | '/$lang/'
     | '/$lang/_app/settings'
+    | '/$lang/_app/bills/import'
     | '/$lang/_app/decks/$deckId'
     | '/$lang/_app/decks/import'
     | '/$lang/_app/decks/new'
+    | '/$lang/_app/bills/'
     | '/$lang/_app/decks/'
     | '/$lang/_app/games/'
+    | '/$lang/_app/bills/$billId/settle'
     | '/$lang/_app/games/charades/play'
     | '/$lang/_app/games/charades/setup'
     | '/$lang/_app/games/spy/play'
     | '/$lang/_app/games/spy/setup'
+    | '/$lang/_app/bills/$billId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -290,6 +339,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LangAppSettingsRouteImport
       parentRoute: typeof LangAppRoute
     }
+    '/$lang/_app/bills/': {
+      id: '/$lang/_app/bills/'
+      path: '/bills'
+      fullPath: '/$lang/bills/'
+      preLoaderRoute: typeof LangAppBillsIndexRouteImport
+      parentRoute: typeof LangAppRoute
+    }
+    '/$lang/_app/bills/import': {
+      id: '/$lang/_app/bills/import'
+      path: '/bills/import'
+      fullPath: '/$lang/bills/import'
+      preLoaderRoute: typeof LangAppBillsImportRouteImport
+      parentRoute: typeof LangAppRoute
+    }
     '/$lang/_app/decks/': {
       id: '/$lang/_app/decks/'
       path: '/decks'
@@ -325,6 +388,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LangAppGamesIndexRouteImport
       parentRoute: typeof LangAppRoute
     }
+    '/$lang/_app/bills/$billId/': {
+      id: '/$lang/_app/bills/$billId/'
+      path: '/bills/$billId'
+      fullPath: '/$lang/bills/$billId/'
+      preLoaderRoute: typeof LangAppBillsBillIdIndexRouteImport
+      parentRoute: typeof LangAppRoute
+    }
+    '/$lang/_app/bills/$billId/settle': {
+      id: '/$lang/_app/bills/$billId/settle'
+      path: '/bills/$billId/settle'
+      fullPath: '/$lang/bills/$billId/settle'
+      preLoaderRoute: typeof LangAppBillsBillIdSettleRouteImport
+      parentRoute: typeof LangAppRoute
+    }
     '/$lang/_app/games/charades/play': {
       id: '/$lang/_app/games/charades/play'
       path: '/games/charades/play'
@@ -358,28 +435,36 @@ declare module '@tanstack/react-router' {
 
 interface LangAppRouteChildren {
   LangAppSettingsRoute: typeof LangAppSettingsRoute
+  LangAppBillsImportRoute: typeof LangAppBillsImportRoute
   LangAppDecksDeckIdRoute: typeof LangAppDecksDeckIdRoute
   LangAppDecksImportRoute: typeof LangAppDecksImportRoute
   LangAppDecksNewRoute: typeof LangAppDecksNewRoute
+  LangAppBillsIndexRoute: typeof LangAppBillsIndexRoute
   LangAppDecksIndexRoute: typeof LangAppDecksIndexRoute
   LangAppGamesIndexRoute: typeof LangAppGamesIndexRoute
+  LangAppBillsBillIdSettleRoute: typeof LangAppBillsBillIdSettleRoute
   LangAppGamesCharadesPlayRoute: typeof LangAppGamesCharadesPlayRoute
   LangAppGamesCharadesSetupRoute: typeof LangAppGamesCharadesSetupRoute
   LangAppGamesSpyPlayRoute: typeof LangAppGamesSpyPlayRoute
   LangAppGamesSpySetupRoute: typeof LangAppGamesSpySetupRoute
+  LangAppBillsBillIdIndexRoute: typeof LangAppBillsBillIdIndexRoute
 }
 
 const LangAppRouteChildren: LangAppRouteChildren = {
   LangAppSettingsRoute: LangAppSettingsRoute,
+  LangAppBillsImportRoute: LangAppBillsImportRoute,
   LangAppDecksDeckIdRoute: LangAppDecksDeckIdRoute,
   LangAppDecksImportRoute: LangAppDecksImportRoute,
   LangAppDecksNewRoute: LangAppDecksNewRoute,
+  LangAppBillsIndexRoute: LangAppBillsIndexRoute,
   LangAppDecksIndexRoute: LangAppDecksIndexRoute,
   LangAppGamesIndexRoute: LangAppGamesIndexRoute,
+  LangAppBillsBillIdSettleRoute: LangAppBillsBillIdSettleRoute,
   LangAppGamesCharadesPlayRoute: LangAppGamesCharadesPlayRoute,
   LangAppGamesCharadesSetupRoute: LangAppGamesCharadesSetupRoute,
   LangAppGamesSpyPlayRoute: LangAppGamesSpyPlayRoute,
   LangAppGamesSpySetupRoute: LangAppGamesSpySetupRoute,
+  LangAppBillsBillIdIndexRoute: LangAppBillsBillIdIndexRoute,
 }
 
 const LangAppRouteWithChildren =

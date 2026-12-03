@@ -1,0 +1,142 @@
+import { useState } from "react";
+
+import { newExpenseId } from "@/bills/bill-edits";
+import {
+	type Bill,
+	type Expense,
+	expenseSchema,
+	MAX_AMOUNT,
+} from "@/bills/contract";
+import { formatAmountInput, parseAmount } from "@/bills/money";
+import { findPerson } from "@/bills/people";
+import type { Locale } from "@/config/app";
+import { getMessages, interpolate } from "@/i18n";
+
+type PayerDraft = { personId: string; amountText: string };
+
+/**
+ * The expense being written: its name, who paid how much (as typed) and who
+ * is in. Kept apart from the sheet so the payers and participants fields read
+ * the same state, and the total is always the sum of what was typed.
+ */
+export const useExpenseDraft = ({
+	bill,
+	expense,
+	lang,
+}: {
+	bill: Bill;
+	/** The expense being edited; omitted when writing a new one. */
+	expense?: Expense;
+	lang: Locale;
+}) => {
+	const messages = getMessages(lang);
+	const [name, setName] = useState(expense?.name ?? "");
+	const [payers, setPayers] = useState<PayerDraft[]>(
+		expense?.payments.map((payment) => ({
+			personId: payment.personId,
+			amountText: formatAmountInput({
+				amount: payment.amount,
+				currency: bill.currency,
+				locale: lang,
+			}),
+		})) ?? [],
+	);
+	const [participantIds, setParticipantIds] = useState<string[]>(
+		expense?.participantIds ?? bill.people.map((person) => person.id),
+	);
+	const [error, setError] = useState<string | null>(null);
+
+	const parsedPayments = payers.map((payer) => ({
+		personId: payer.personId,
+		amount: parseAmount(payer.amountText, bill.currency),
+	}));
+	const total = parsedPayments.reduce(
+		(sum, payment) => sum + (payment.amount ?? 0),
+		0,
+	);
+
+	const addPayer = (personId: string) => {
+		setPayers([...payers, { personId, amountText: "" }]);
+	};
+
+	const removePayer = (personId: string) => {
+		setPayers(payers.filter((payer) => payer.personId !== personId));
+	};
+
+	const setAmount = (personId: string, amountText: string) => {
+		setPayers(
+			payers.map((payer) =>
+				payer.personId === personId ? { ...payer, amountText } : payer,
+			),
+		);
+	};
+
+	/** Keeps the bill's people order, so splits stay the same on every phone. */
+	const toggleParticipant = (personId: string) => {
+		const isIn = participantIds.includes(personId);
+		setParticipantIds(
+			bill.people
+				.map((person) => person.id)
+				.filter((id) =>
+					id === personId ? !isIn : participantIds.includes(id),
+				),
+		);
+	};
+
+	/** The expense to save, or `null` after showing what is missing. */
+	const build = (): Expense | null => {
+		const problem = findProblem();
+		if (problem) {
+			setError(problem);
+			return null;
+		}
+		const parsed = expenseSchema.safeParse({
+			id: expense?.id ?? newExpenseId(bill),
+			name,
+			payments: parsedPayments,
+			participantIds,
+		});
+		if (!parsed.success) {
+			setError(messages.bills.saveError);
+			return null;
+		}
+		return parsed.data;
+	};
+
+	const findProblem = (): string | null => {
+		if (!name.trim()) {
+			return messages.bills.nameRequired;
+		}
+		if (parsedPayments.length === 0) {
+			return messages.bills.noPayer;
+		}
+		const unpaid = parsedPayments.find(
+			(payment) => payment.amount === null || payment.amount > MAX_AMOUNT,
+		);
+		if (unpaid) {
+			return interpolate(messages.bills.badAmount, {
+				name: findPerson(bill, unpaid.personId).name,
+			});
+		}
+		if (participantIds.length === 0) {
+			return messages.bills.noParticipants;
+		}
+		return null;
+	};
+
+	return {
+		name,
+		setName,
+		payers,
+		participantIds,
+		total,
+		error,
+		addPayer,
+		removePayer,
+		setAmount,
+		toggleParticipant,
+		build,
+	};
+};
+
+export type ExpenseDraft = ReturnType<typeof useExpenseDraft>;

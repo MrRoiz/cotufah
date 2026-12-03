@@ -42,8 +42,9 @@ export const PhoneMockup = ({
 					{messages.games[game.slug].name}
 				</span>
 			))}
-			<span className="mt-auto grid grid-cols-3 gap-1.5">
+			<span className="mt-auto grid grid-cols-4 gap-1.5">
 				<span className="h-7 rounded-lg border-2 border-foreground bg-accent-lime" />
+				<span className="h-7 rounded-lg bg-muted" />
 				<span className="h-7 rounded-lg bg-muted" />
 				<span className="h-7 rounded-lg bg-muted" />
 			</span>

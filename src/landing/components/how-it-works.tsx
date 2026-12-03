@@ -1,5 +1,5 @@
-import type { Locale } from "@/config/app";
-import { getMessages } from "@/i18n";
+import { app, type Locale } from "@/config/app";
+import { getMessages, interpolate } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 /** Complete Tailwind classes: they must stay literal for the scanner. */
@@ -36,7 +36,9 @@ export const HowItWorks = ({ lang }: { lang: Locale }) => {
 						>
 							{index + 1}
 						</span>
-						<span className="font-extrabold text-xl">{title}</span>
+						<span className="font-extrabold text-xl">
+							{interpolate(title ?? "", { app: app.name })}
+						</span>
 						<span className="text-muted-foreground leading-relaxed">
 							{body}
 						</span>

@@ -17,8 +17,8 @@ type Localized = Record<Locale, string>;
 export const app = {
 	name: "Cotufah",
 	description: {
-		es: "Juegos de fiesta para tu parche: espía y charadas. Sin cuentas, sin base de datos, directo en tu celular.",
-		en: "Party games for your crew: spy and charades. No accounts, no database, straight on your phone.",
+		es: "Juegos y cuentas pa' tu parche: espía, charadas y dividir la cuenta. Sin registro, sin base de datos, directo en tu celular.",
+		en: "Games and bills for your crew: spy, charades and splitting the check. No sign-up, no database, straight on your phone.",
 	} satisfies Localized,
 	defaultLocale: "es" satisfies Locale,
 	repo: "https://github.com/MrRoiz/cotufah",

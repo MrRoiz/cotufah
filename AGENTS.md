@@ -4,11 +4,11 @@ Instructions for AI agents working in this repo. Read this before touching code.
 
 ## What this is
 
-**Cotufah** — phone-only party games (Espía / Charadas), Spanish-first with English
-support. No accounts, no database: word decks are TS modules served through typed server
-functions. Built on TanStack Start, React 19, Tailwind 4 and shadcn/ui.
+**Cotufah** — phone-only party games (Espía / Charadas) and a bill splitter (Cuentas),
+Spanish-first with English support. No accounts, no database: word decks are TS modules
+served through typed server functions, and bills live in the phone's `localStorage`. Built on TanStack Start, React 19, Tailwind 4 and shadcn/ui.
 
-Status: M0–M5 committed; M6 (Charadas) and M7 (sound + haptics) are awaiting a
+Status: M0–M5 committed; M6 (Charadas), M7 (sound + haptics) and Cuentas are awaiting a
 device test — see [Roadmap](#roadmap).
 
 ## Read these first
@@ -83,7 +83,7 @@ src/
 ├─ games/                 # the catalog, plus what both games share
 │  ├─ games.ts            # catalog: slugs, gradients, icons, setup routes
 │  ├─ last-round.ts       # "play again" record in localStorage (zod-validated)
-│  ├─ components/{game-tile,last-round-card,decks-row,player-avatar,timer-bar}.tsx
+│  ├─ components/{game-tile,last-round-card,decks-row,timer-bar}.tsx
 │  ├─ hooks/{use-countdown,use-last-round,use-round-cues,use-wake-lock}.ts
 │  ├─ screens/games-screen.tsx   # /games list
 │  ├─ spy/
@@ -107,32 +107,48 @@ src/
 │  ├─ contract.ts         # zod schemas for the word banks
 │  ├─ custom-decks.ts     # localStorage store
 │  ├─ share-deck.ts       # deflate + base64url share payload
-│  ├─ deflate.ts          # deflate/inflate helpers
 │  ├─ get-round-fn.ts     # getRoundFn server function (client-safe)
 │  ├─ pack-icons.ts
 │  ├─ merge-words.ts      # the one add/paste rule for deck words
 │  ├─ components/{category-field,custom-deck-picker,deck-card,deck-editor,deck-form,deck-list}.tsx
 │  ├─ components/{deck-option,deck-picker-sheet,themed-pack-grid}.tsx
-│  ├─ components/{paste-words-sheet,share-actions,share-deck-sheet,share-steps,word-chips}.tsx
+│  ├─ components/{paste-words-sheet,share-deck-sheet,word-chips}.tsx
 │  ├─ hooks/{use-category-summary,use-custom-decks,use-deck-draft,use-round-words}.ts
 │  └─ screens/{decks-screen,deck-editor-screen,deck-import-screen}.tsx
+├─ bills/                 # Cuentas: split a bill between the crew (at /bills)
+│  ├─ contract.ts         # zod bill schema + limits (the storage and share boundary)
+│  ├─ money.ts            # currencies, formatMoney, parseAmount
+│  ├─ settlement.ts       # balances, splitAmount, greedy settling, transfer keys
+│  ├─ bill-edits.ts       # pure bill → bill edits: people, expenses, paid marks, undo
+│  ├─ saved-bills.ts      # localStorage store (`app.bills`) + createBill
+│  ├─ share-bill.ts       # deflate + base64url share payload
+│  ├─ people.ts           # findPerson (name + seat), leftOutNames
+│  ├─ {bill-money,format-day,settle-status,split-summary,write-error}.ts
+│  ├─ components/{bill-card,bill-editor,bill-not-found,bills-empty,people-field}.tsx
+│  ├─ components/{expense-list,expense-card,expense-sheet,payers-field,participants-field}.tsx
+│  ├─ components/{transfer-card,balances-table,settled-bill,share-bill-button}.tsx
+│  ├─ hooks/{use-saved-bills,use-saved-bill,use-expense-draft}.ts
+│  └─ screens/{bills-screen,bill-screen,settle-screen,bill-import-screen}.tsx
 ├─ landing/
 │  ├─ screens/landing-page.tsx
-│  └─ components/{hero,phone-mockup,games,game-card,packs-strip,custom-decks,how-it-works,quotes,why,footer}.tsx
+│  └─ components/{hero,phone-mockup,games,game-card,packs-strip,custom-decks,bills,how-it-works,quotes,why,footer}.tsx
 ├─ settings/screens/settings-screen.tsx
 ├─ documents/
 │  ├─ screens/{about,legal,error,not-found}-page.tsx
 │  └─ components/{document-page,document-section,document-list,legal-summary}.tsx
 ├─ ui/                    # shadcn primitives + app-wide visuals and small UI hooks
-│                         # (summary-button: the two-line main action of setups and the deck editor)
+│                         # (summary-button: the two-line main action of setups and the deck editor;
+│                         #  player-avatar, player-chip, card-menu, share-link-sheet,
+│                         #  share-actions, share-steps, use-share-import, use-armed-confirm)
 ├─ providers/{query,theme}-provider.tsx
-├─ layout/{app-shell,bottom-nav,phone-gate}.tsx   # bottom nav: games, decks, settings tabs
+├─ layout/{app-shell,bottom-nav,phone-gate}.tsx   # bottom nav: games, bills, decks, settings tabs
 ├─ config/{app,games,seo,site,version}.ts
 ├─ i18n/{en,es,index}.ts
 ├─ data/{spy,charades,packs}/  # server-only word banks — the client-bundle
 │                         # boundary; imported only by server/decks.server.ts
 ├─ server/decks.server.ts      # server-only deck registry (zod-validated)
 ├─ lib/{sound,utils,haptic,motion-sensor,pick}.ts
+├─ lib/{local-list-store,deflate,base64url,new-id,share-link}.ts  # storage + share-link plumbing for decks and bills
 ├─ dev/tokens-page.tsx    # dev-only styleguide body
 ├─ styles.css             # tokens (@theme inline) + utilities + base layer
 ├─ routes/                # thin adapters only: config, search, head, screen
@@ -145,6 +161,7 @@ src/
 │  ├─ $lang/_app.tsx      # pathless layout: phone gate for app routes only
 │  ├─ $lang/_app/games/…  # list + <game>/{setup,play}
 │  ├─ $lang/_app/decks/…  # list, new, edit, import
+│  ├─ $lang/_app/bills/…  # list, $billId (edit / settled), $billId/settle, import
 │  ├─ $lang/_app/settings.tsx
 │  └─ dev/tokens.tsx      # adapter for /dev/tokens; 404 in production
 └─ router.tsx
@@ -159,7 +176,7 @@ the URL map; `data/` + `server/` are the server-only boundary.**
 
 ### Domain folders
 
-Every domain folder — `games/`, `games/<game>/`, `decks/`, `landing/`, `settings/`,
+Every domain folder — `games/`, `games/<game>/`, `decks/`, `bills/`, `landing/`, `settings/`,
 `documents/` — groups its files by job, and every one of them uses the same four folder
 names. Pick the folder by what the file *is*; a reader who learned one domain can find their
 way around the others.
@@ -174,10 +191,12 @@ way around the others.
 The domain's own modules stay at its root, because they are what the folder is about:
 `games.ts` (the game catalog), `rules.ts` (fixed values, phases, validation),
 `contract.ts` + `categories.ts` (the data shape and its taxonomy), `last-round.ts`,
-`assign-spies.ts`, `validate-player-name.ts`, `duration-label.ts`, and the deck modules
-(`custom-decks.ts`, `share-deck.ts`, `deflate.ts`, `merge-words.ts`, `pack-icons.ts`,
-`get-round-fn.ts`). Low-level helpers shared by several domains
-live below their consumers in `lib/` (`sound`, `haptic`, `motion-sensor`, `pick`, `utils`).
+`assign-spies.ts`, `validate-player-name.ts`, `duration-label.ts`, the deck modules
+(`custom-decks.ts`, `share-deck.ts`, `merge-words.ts`, `pack-icons.ts`,
+`get-round-fn.ts`) and the bill modules (`contract.ts`, `money.ts`, `settlement.ts`,
+`bill-edits.ts`, `saved-bills.ts`, `share-bill.ts`). Low-level helpers shared by several domains
+live below their consumers in `lib/` (`sound`, `haptic`, `motion-sensor`, `pick`, `utils`,
+`local-list-store`, `deflate`, `base64url`, `new-id`, `share-link`).
 `ui/` is a flat primitive library and stays flat on purpose.
 
 **A file is named for what it exports.** One unit per file, kebab-cased from the export:
@@ -221,8 +240,11 @@ never imports from another game folder — if spy needs it, it goes to `games/`,
 | change round state or cues | `games/<game>/hooks/use-<game>-round.ts`, `games/hooks/use-round-cues.ts` |
 | add words to a themed pack | `data/packs/{es,en}.ts` |
 | add a themed pack | `data/packs/{es,en}.ts` + `decks/categories.ts` (the only pack list) + `i18n/{en,es}.ts` + `decks/pack-icons.ts`. The zod pack schema derives its keys from the taxonomy. |
-| fix the deck share QR | `decks/components/share-deck-sheet.tsx` |
-| fix custom deck storage | `decks/custom-decks.ts` |
+| fix the deck or bill share QR | `ui/share-link-sheet.tsx` (both share sheets wrap it), `lib/share-link.ts` (size limits) |
+| fix custom deck storage | `decks/custom-decks.ts` (built on `lib/local-list-store.ts`) |
+| change how a bill splits or settles | `bills/settlement.ts` (math), `bills/bill-edits.ts` (rules) |
+| change a bills screen | `bills/screens/*`, `bills/components/*` |
+| add a currency | `bills/money.ts` (`currencies`, `defaultCurrency`, `fractionDigits`) |
 | change what a URL renders | `routes/**` (each adapter imports its screen) |
 | add game three | `games/<slug>/` with the four folders + `data/<slug>/{es,en}.ts` + `config/games.ts` (the slug tuple) + `games/games.ts` (entry + gradient) + `styles.css` (three `--game-<slug>-*` tokens) + `server/decks.server.ts` + i18n `games.<slug>` + two route files. The zod game enums in `decks/contract.ts` and `decks/get-round-fn.ts` derive from the tuple. |
 | edit the marketing page | `landing/components/*` |
@@ -241,6 +263,17 @@ Spy round state lives in `games/spy/hooks/use-spy-round.ts`: assignment (`assign
 word (`getRoundFn`, count 1) are created once when the round starts. `ssr: false` on the play
 route is deliberate — dealing roles on the server would leak the spy through the payload and
 mismatch on hydration.
+
+**Cuentas (bills)** never touch the server either. A bill is people, expenses (several payers
+with any amounts; a subset of participants who split the total equally) and "paid" marks,
+stored under the brand-free key `app.bills` and validated with `bills/contract.ts`. Amounts are
+integers in the currency's smallest unit (whole pesos for COP, cents for USD); the currency is
+fixed per bill from the locale it was made in. Leftover units of a split go one each to the
+first participants in the bill's people order, so balances always sum to zero. Settling is
+greedy (biggest debtor pays biggest creditor). A paid mark is keyed by `from>to:amount`, so an
+edit that changes the transfers drops the stale marks. Marking the last transfer sets
+`settledAt` and the bill becomes read-only until "Reabrir". Every edit saves immediately. A
+bill is shared like a deck: the whole bill inside `/bills/import?d=<deflate-raw + base64url>`.
 
 Custom decks are the one exception to the server path: they live in
 `localStorage` under `app.decks`, are picked on the phone by `useRoundWords`, and are shared
@@ -429,6 +462,7 @@ Known noise: Rolldown prints `MODULE_LEVEL_DIRECTIVE` warnings for `"use client"
 | M5 | Spy end-to-end: setup, hold-to-reveal deal, timer, vote, reveal, another round | committed |
 | M6 | Charadas: setup, countdown, tilt correct/pass, tap fallback, results | awaiting test |
 | M7 | Timer sound + haptics (Web Audio, mute toggle) | awaiting test |
+| — | Cuentas: bills tab, expenses with several payers and left-out people, settle, read-only when settled, share by QR | awaiting test |
 | M8 | Streamed home, a11y, bilingual Playwright, screenshots, deploy notes | |
 
 Each milestone ends with the verification list above, then a handoff asking the user to

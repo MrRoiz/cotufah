@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import { app, type Locale } from "@/config/app";
 import { getMessages } from "@/i18n";
+import { Bills } from "@/landing/components/bills";
 import { CustomDecks } from "@/landing/components/custom-decks";
 import { Footer } from "@/landing/components/footer";
 import { Games } from "@/landing/components/games";
@@ -41,11 +42,11 @@ export const LandingPage = ({ lang }: { lang: Locale }) => {
 					<a className={navLinkClass} href="#games">
 						{messages.nav.games}
 					</a>
+					<a className={navLinkClass} href="#bills">
+						{messages.nav.bills}
+					</a>
 					<a className={navLinkClass} href="#how-it-works">
 						{messages.home.howTitle}
-					</a>
-					<a className={navLinkClass} href="#decks">
-						{messages.nav.decks}
 					</a>
 				</nav>
 				<div className="flex items-center gap-2">
@@ -69,6 +70,7 @@ export const LandingPage = ({ lang }: { lang: Locale }) => {
 				<Games lang={lang} />
 				<PacksStrip lang={lang} />
 				<CustomDecks lang={lang} />
+				<Bills lang={lang} />
 				<HowItWorks lang={lang} />
 				<Quotes lang={lang} />
 				<Why lang={lang} />

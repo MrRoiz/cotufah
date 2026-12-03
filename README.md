@@ -4,8 +4,9 @@
 
 **[Play at cotufah.com](https://cotufah.com)** · [Report a bug](https://github.com/MrRoiz/cotufah/issues)
 
-Party games for one phone passed hand to hand. Open the site, pick a game, pass the phone.
-No accounts, no installs, no ads. Spanish first (written for Colombia), English supported.
+Party games and a bill splitter for one phone passed hand to hand. Open the site, pick a
+game or split the check, pass the phone. No sign-up, no installs, no ads. Spanish first
+(written for Colombia), English supported.
 
 ## Games
 
@@ -21,6 +22,15 @@ objects, kitchen, gaming, animals, party animals, music, sports, food, places, b
 You can also write **your own decks**. They stay on your phone, and you hand one to another
 phone with a QR code that carries the whole deck inside the link, so it never touches a
 server.
+
+## Cuentas (bills)
+
+Write down who paid what and Cuentas says who pays whom, in as few transfers as possible.
+An expense can have **several payers**, and anyone can be **left out** of it: they pay
+nothing for it and the rest absorb their part. Mark each transfer as paid; the last one
+**settles** the bill, which is read-only until someone reopens it. Pesos are whole numbers
+and dollars keep their cents. A bill lives on the phone and travels to the others the same
+way a deck does: inside a link or a QR code.
 
 ## Run it locally
 
@@ -71,11 +81,11 @@ src/data/** -> src/server/decks.server.ts -> getRoundWords({ game, locale, count
 ```
 
 Game setup lives in validated search params, and words are picked when a round starts, so a
-reload starts a fresh round by design. Custom decks are the one exception to the server
-path: they live in `localStorage` and travel by link.
+reload starts a fresh round by design. Custom decks and bills never touch the server: they
+live in `localStorage` and travel by link.
 
 **Organized by domain.** `src/games/<game>/` holds one game end to end, `src/decks/` is where
-words come from, and `src/routes/` only maps URLs to screens. Every domain folder uses the
+words come from, `src/bills/` is Cuentas, and `src/routes/` only maps URLs to screens. Every domain folder uses the
 same `screens/`, `panels/`, `components/` and `hooks/` subfolders. [`AGENTS.md`](./AGENTS.md)
 has the full tree and a task-to-file map.
 

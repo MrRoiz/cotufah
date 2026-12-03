@@ -1,9 +1,9 @@
 import { RotateCcwIcon, UsersIcon } from "lucide-react";
 import type { Locale } from "@/config/app";
-import { PlayerAvatar } from "@/games/components/player-avatar";
 import { formatList, interpolate, type Messages, plural } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Button } from "@/ui/button";
+import { PlayerAvatar } from "@/ui/player-avatar";
 
 type Spy = { name: string; seat: number };
 

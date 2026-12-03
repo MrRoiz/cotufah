@@ -4,12 +4,10 @@ import type { Locale } from "@/config/app";
 import {
 	type CustomDeck,
 	customDeckSchema,
-	type DeckWriteFailure,
 	MAX_DECKS,
 	MAX_WORD,
 	MAX_WORDS,
 	MIN_WORDS,
-	newDeckId,
 } from "@/decks/custom-decks";
 import {
 	mergeWords,
@@ -17,6 +15,8 @@ import {
 	type WordProblem,
 } from "@/decks/merge-words";
 import { getMessages, interpolate } from "@/i18n";
+import type { StorageWriteFailure } from "@/lib/local-list-store";
+import { newId } from "@/lib/new-id";
 
 /**
  * The deck being written or edited: name, word chips, the add/paste/remove
@@ -31,7 +31,7 @@ export const useDeckDraft = ({
 	locale: Locale;
 	/** The deck being edited; omitted when writing a new one. */
 	deck?: CustomDeck;
-	onSave: (deck: CustomDeck) => DeckWriteFailure | null;
+	onSave: (deck: CustomDeck) => StorageWriteFailure | null;
 }) => {
 	const messages = getMessages(locale);
 	const [name, setName] = useState(deck?.name ?? "");
@@ -61,7 +61,7 @@ export const useDeckDraft = ({
 	const save = () => {
 		const parsed = customDeckSchema.safeParse({
 			// Editing keeps the id, so a re-shared QR updates the same deck.
-			id: deck?.id ?? newDeckId(),
+			id: deck?.id ?? newId(),
 			name,
 			words,
 		});

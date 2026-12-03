@@ -1,8 +1,7 @@
-import { PlusIcon, XIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 
 import type { Locale } from "@/config/app";
-import { PlayerAvatar } from "@/games/components/player-avatar";
 import { PlayersEmpty } from "@/games/spy/components/players-empty";
 import { PlayersHeader } from "@/games/spy/components/players-header";
 import { useUndoableClear } from "@/games/spy/hooks/use-undoable-clear";
@@ -12,6 +11,7 @@ import { getMessages, interpolate } from "@/i18n";
 import { Button } from "@/ui/button";
 import { Input } from "@/ui/input";
 import { Label } from "@/ui/label";
+import { PlayerChip } from "@/ui/player-chip";
 
 /**
  * The round's players as chips plus one name field: type, Enter, next. A name
@@ -78,21 +78,13 @@ export const PlayersField = ({
 			{players.length > 0 ? (
 				<ul className="flex flex-wrap gap-2">
 					{players.map((name, index) => (
-						<li
-							className="flex max-w-full items-center gap-2 rounded-full border-2 border-foreground bg-card pl-2"
+						<PlayerChip
 							key={name}
-						>
-							<PlayerAvatar name={name} seat={index} />
-							<span className="truncate font-bold">{name}</span>
-							<button
-								aria-label={interpolate(messages.spy.removePlayer, { name })}
-								className="flex size-12 shrink-0 items-center justify-center rounded-full"
-								onClick={() => remove(index)}
-								type="button"
-							>
-								<XIcon aria-hidden="true" className="size-4" />
-							</button>
-						</li>
+							name={name}
+							onRemove={() => remove(index)}
+							removeLabel={interpolate(messages.spy.removePlayer, { name })}
+							seat={index}
+						/>
 					))}
 				</ul>
 			) : (

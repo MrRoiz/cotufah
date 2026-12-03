@@ -1,9 +1,8 @@
 import { CheckIcon } from "lucide-react";
-
-import { PlayerAvatar } from "@/games/components/player-avatar";
 import { interpolate, type Messages } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Button } from "@/ui/button";
+import { PlayerAvatar } from "@/ui/player-avatar";
 
 export const VotePanel = ({
 	messages,

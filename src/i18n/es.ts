@@ -6,6 +6,9 @@ import type { Messages } from "@/i18n/en";
  */
 export const es: Messages = {
 	common: {
+		copyLink: "Copiar link",
+		linkCopied: "Link copiado",
+		shareNative: "Compartir…",
 		appTagline: "juegos pa' tu parche",
 		settings: "Ajustes",
 		legal: "Legal",
@@ -91,7 +94,6 @@ export const es: Messages = {
 		pasteAdd: "Agregar palabras",
 		shareKicker: "Compartir baraja",
 		shareSteps: ["El otro escanea", "Confirma la baraja", "¡A jugar!"],
-		shareNative: "Compartir…",
 		sharePrivacy:
 			"Las palabras van dentro del link: no pasan por ningún servidor.",
 		createTitle: "Nueva baraja",
@@ -112,9 +114,7 @@ export const es: Messages = {
 		removeConfirm: "Toca otra vez para borrar",
 		shareTitle: "Compartir «{name}»",
 		shareTooBig:
-			"Esta baraja es muy larga para un QR. Quita unas palabras y vuelve a compartirla.",
-		copy: "Copiar link",
-		copied: "Link copiado",
+			"Esta baraja es muy larga para un QR. Manden el link o quiten unas palabras.",
 		pickerTitle: "Tus barajas",
 		pickerEmptyTitle: "Tus propias palabras",
 		pickerEmptyBody:

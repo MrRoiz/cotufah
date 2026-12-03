@@ -67,7 +67,7 @@ export const ShareActions = ({
 				) : (
 					<CopyIcon aria-hidden="true" />
 				)}
-				{copied ? messages.decks.copied : messages.decks.copy}
+				{copied ? messages.common.linkCopied : messages.common.copyLink}
 			</Button>
 			{canShareNatively ? (
 				<Button
@@ -78,7 +78,7 @@ export const ShareActions = ({
 					variant="sticker"
 				>
 					<Share2Icon aria-hidden="true" />
-					{messages.decks.shareNative}
+					{messages.common.shareNative}
 				</Button>
 			) : null}
 		</div>

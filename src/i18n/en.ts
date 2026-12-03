@@ -7,6 +7,9 @@
  */
 export const en = {
 	common: {
+		copyLink: "Copy link",
+		linkCopied: "Link copied",
+		shareNative: "Share…",
 		appTagline: "party games for your crew",
 		settings: "Settings",
 		legal: "Legal",
@@ -95,7 +98,6 @@ export const en = {
 		pasteAdd: "Add words",
 		shareKicker: "Share deck",
 		shareSteps: ["They scan it", "They confirm the deck", "Play!"],
-		shareNative: "Share…",
 		sharePrivacy: "The words travel inside the link: no server ever sees them.",
 		createTitle: "New deck",
 		nameLabel: "Deck name",
@@ -114,9 +116,7 @@ export const en = {
 		removeConfirm: "Tap again to delete",
 		shareTitle: "Share “{name}”",
 		shareTooBig:
-			"This deck is too long for a QR code. Remove a few words and share it again.",
-		copy: "Copy link",
-		copied: "Link copied",
+			"This deck is too long for a QR code. Send the link or remove a few words.",
 		pickerTitle: "Your decks",
 		pickerEmptyTitle: "Your own words",
 		pickerEmptyBody:

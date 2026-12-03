@@ -4,10 +4,10 @@ import { PlayIcon } from "lucide-react";
 import type { Locale } from "@/config/app";
 import { useCategorySummary } from "@/decks/hooks/use-category-summary";
 import { durationLabel } from "@/games/charades/duration-label";
-import { PlayerAvatar } from "@/games/components/player-avatar";
 import type { LastRound } from "@/games/last-round";
 import { serializePlayers } from "@/games/spy/rules";
 import { getMessages, plural } from "@/i18n";
+import { PlayerAvatar } from "@/ui/player-avatar";
 
 const SHOWN_PLAYERS = 3;
 

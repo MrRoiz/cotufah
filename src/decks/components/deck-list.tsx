@@ -2,8 +2,9 @@ import { useState } from "react";
 import type { Locale } from "@/config/app";
 import { DeckCard } from "@/decks/components/deck-card";
 import { ShareDeckSheet } from "@/decks/components/share-deck-sheet";
-import type { CustomDeck, DeckWriteFailure } from "@/decks/custom-decks";
+import type { CustomDeck } from "@/decks/custom-decks";
 import { getMessages } from "@/i18n";
+import type { StorageWriteFailure } from "@/lib/local-list-store";
 
 /** The player's decks, plus the one share sheet and the delete error they share. */
 export const DeckList = ({
@@ -15,7 +16,7 @@ export const DeckList = ({
 	decks: CustomDeck[];
 	locale: Locale;
 	onEdit: (deck: CustomDeck) => void;
-	onRemove: (id: string) => DeckWriteFailure | null;
+	onRemove: (id: string) => StorageWriteFailure | null;
 }) => {
 	const messages = getMessages(locale);
 	const [sharingId, setSharingId] = useState<string | null>(null);
@@ -49,8 +50,7 @@ export const DeckList = ({
 				<ShareDeckSheet
 					deck={sharing}
 					locale={locale}
-					onOpenChange={(open) => setSharingId(open ? sharing.id : null)}
-					open
+					onClose={() => setSharingId(null)}
 				/>
 			) : null}
 		</div>

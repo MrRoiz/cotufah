@@ -1,11 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { SparklesIcon } from "lucide-react";
-import { useEffect, useState } from "react";
 import { app, type Locale } from "@/config/app";
 import {
 	type CustomDeck,
 	customCategoryId,
-	type DeckWriteFailure,
 	findCustomDeck,
 	MAX_DECKS,
 	saveCustomDeck,
@@ -16,9 +14,10 @@ import { AppShell } from "@/layout/app-shell";
 import { cn } from "@/lib/utils";
 import { Button } from "@/ui/button";
 import { Kicker } from "@/ui/kicker";
+import { type ShareImportStatus, useShareImport } from "@/ui/use-share-import";
 
-/** The link is decoded on mount; nothing is stored until the player agrees. */
-type ImportState = "loading" | "confirm" | "ok" | "invalid" | DeckWriteFailure;
+const isDeckSaved = (deck: CustomDeck): boolean =>
+	findCustomDeck(customCategoryId(deck.id)) !== undefined;
 
 export const DeckImportScreen = ({
 	lang,
@@ -28,43 +27,21 @@ export const DeckImportScreen = ({
 	payload: string;
 }) => {
 	const messages = getMessages(lang);
-	const [state, setState] = useState<ImportState>("loading");
-	const [deck, setDeck] = useState<CustomDeck | null>(null);
-	const [exists, setExists] = useState(false);
-
-	useEffect(() => {
-		let cancelled = false;
-
-		const run = async () => {
-			const parsed = payload ? await decodeDeck(payload) : null;
-			if (cancelled) {
-				return;
-			}
-			if (!parsed) {
-				setState("invalid");
-				return;
-			}
-			setDeck(parsed);
-			setExists(findCustomDeck(customCategoryId(parsed.id)) !== undefined);
-			setState("confirm");
-		};
-
-		run();
-		return () => {
-			cancelled = true;
-		};
-	}, [payload]);
-
-	const add = () => {
-		if (!deck) {
-			return;
-		}
-		setState(saveCustomDeck(deck) ?? "ok");
-	};
+	const {
+		status: state,
+		item: deck,
+		exists,
+		add,
+	} = useShareImport({
+		payload,
+		decode: decodeDeck,
+		isSaved: isDeckSaved,
+		save: saveCustomDeck,
+	});
 
 	const ok = state === "ok";
 	const settled = state !== "loading" && state !== "confirm";
-	const titles: Record<ImportState, string> = {
+	const titles: Record<ShareImportStatus, string> = {
 		loading: "",
 		confirm: messages.decks.importConfirmTitle,
 		ok: messages.decks.importedTitle,

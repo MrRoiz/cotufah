@@ -1,10 +1,9 @@
 import { z } from "zod";
 
 import { type CustomDeck, MAX_NAME, wordsSchema } from "@/decks/custom-decks";
-import { deflateText, inflateText } from "@/decks/deflate";
-
-/** Past this width a QR stops scanning reliably on a phone camera. */
-export const MAX_SHARE_URL = 1200;
+import { base64UrlToBytes, bytesToBase64Url } from "@/lib/base64url";
+import { deflateText, inflateText } from "@/lib/deflate";
+import { MAX_SHARE_PAYLOAD } from "@/lib/share-link";
 
 const shareSchema = z.object({
 	v: z.literal(1),
@@ -15,22 +14,6 @@ const shareSchema = z.object({
 
 /** New links deflate the JSON first; links without this prefix are legacy. */
 const COMPRESSED_PREFIX = "2.";
-
-const bytesToBase64Url = (bytes: Uint8Array): string => {
-	let binary = "";
-	for (const byte of bytes) {
-		binary += String.fromCharCode(byte);
-	}
-	return btoa(binary)
-		.replaceAll("+", "-")
-		.replaceAll("/", "_")
-		.replace(/=+$/, "");
-};
-
-const base64UrlToBytes = (value: string): Uint8Array => {
-	const binary = atob(value.replaceAll("-", "+").replaceAll("_", "/"));
-	return Uint8Array.from(binary, (char) => char.charCodeAt(0));
-};
 
 /**
  * The whole deck travels in the link: no server, no account. JSON is deflated
@@ -49,7 +32,7 @@ export const encodeDeck = async (deck: CustomDeck): Promise<string> => {
 export const decodeDeck = async (
 	payload: string,
 ): Promise<CustomDeck | null> => {
-	if (!payload || payload.length > MAX_SHARE_URL * 2) {
+	if (!payload || payload.length > MAX_SHARE_PAYLOAD) {
 		return null;
 	}
 	try {

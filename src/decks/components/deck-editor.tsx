@@ -1,9 +1,10 @@
 import type { Locale } from "@/config/app";
 import { DeckForm } from "@/decks/components/deck-form";
-import type { CustomDeck, DeckWriteFailure } from "@/decks/custom-decks";
+import type { CustomDeck } from "@/decks/custom-decks";
 import { useDeckDraft } from "@/decks/hooks/use-deck-draft";
 import { getMessages, plural } from "@/i18n";
 import { AppShell } from "@/layout/app-shell";
+import type { StorageWriteFailure } from "@/lib/local-list-store";
 import { AppPageHeader } from "@/ui/app-page-header";
 import { BackLink } from "@/ui/back-link";
 import { SummaryButton } from "@/ui/summary-button";
@@ -21,7 +22,7 @@ export const DeckEditor = ({
 	lang: Locale;
 	title: string;
 	deck?: CustomDeck;
-	onSave: (deck: CustomDeck) => DeckWriteFailure | null;
+	onSave: (deck: CustomDeck) => StorageWriteFailure | null;
 }) => {
 	const messages = getMessages(lang);
 	const draft = useDeckDraft({ locale: lang, deck, onSave });

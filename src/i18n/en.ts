@@ -359,8 +359,9 @@ export const en = {
 				author: "Camila, 27",
 			},
 			{
-				quote: "Turns out I owed Ana 20 bucks. Still disputing it.",
-				author: "Dani, 29",
+				quote:
+					"Nobody conveniently forgot their share. First time in ten years of hanging out.",
+				author: "Andrés, 31",
 			},
 			{
 				quote: "We played one round and now we do not talk.",

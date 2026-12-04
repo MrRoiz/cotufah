@@ -367,8 +367,8 @@ export const es: Messages = {
 			},
 			{
 				quote:
-					"Resulta que le debía 20 lucas a Ana. Todavía lo estoy discutiendo.",
-				author: "Dani, 29",
+					"Nadie se hizo el loco con la cuenta. Primera vez en diez años de parche.",
+				author: "Andrés, 31",
 			},
 			{
 				quote: "Jugamos una ronda y ahora no nos hablamos.",

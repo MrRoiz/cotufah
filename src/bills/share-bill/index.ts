@@ -15,7 +15,17 @@ const shareSchema = z.object({
 	n: z.string(),
 	c: z.string(),
 	t: z.number(),
-	p: z.array(z.tuple([z.string(), z.string()])),
+	/** `[id, name]`, plus `[[id, name]…]` of companions when there are any. */
+	p: z.array(
+		z.union([
+			z.tuple([z.string(), z.string()]),
+			z.tuple([
+				z.string(),
+				z.string(),
+				z.array(z.tuple([z.string(), z.string()])),
+			]),
+		]),
+	),
 	e: z.array(
 		z.tuple([
 			z.string(),
@@ -38,7 +48,18 @@ export const encodeBill = async (bill: Bill): Promise<string> => {
 		n: bill.name,
 		c: bill.currency,
 		t: bill.createdAt,
-		p: bill.people.map((person) => [person.id, person.name]),
+		p: bill.people.map((person) =>
+			person.companions.length > 0
+				? [
+						person.id,
+						person.name,
+						person.companions.map((companion) => [
+							companion.id,
+							companion.name,
+						]),
+					]
+				: [person.id, person.name],
+		),
 		e: bill.expenses.map((expense) => [
 			expense.id,
 			expense.name,
@@ -66,7 +87,14 @@ export const decodeBill = async (payload: string): Promise<Bill | null> => {
 			name: shared.data.n,
 			currency: shared.data.c,
 			createdAt: shared.data.t,
-			people: shared.data.p.map(([id, name]) => ({ id, name })),
+			people: shared.data.p.map(([id, name, companions = []]) => ({
+				id,
+				name,
+				companions: companions.map(([companionId, companionName]) => ({
+					id: companionId,
+					name: companionName,
+				})),
+			})),
 			expenses: shared.data.e.map(([id, name, payments, participantIds]) => ({
 				id,
 				name,

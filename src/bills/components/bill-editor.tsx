@@ -43,6 +43,24 @@ export const BillEditor = ({
 		}
 	};
 
+	const companionCount = bill.people.reduce(
+		(sum, person) => sum + person.companions.length,
+		0,
+	);
+	const peopleLabel = plural(
+		lang,
+		bill.people.length,
+		messages.bills.peopleCount,
+	);
+	// "3 dic · 4 personas + 1 · 2 gastos"
+	const subtitle = [
+		formatDay(bill.createdAt, lang),
+		companionCount > 0
+			? `${peopleLabel} ${interpolate(messages.bills.companionsCount, { count: companionCount })}`
+			: peopleLabel,
+		plural(lang, bill.expenses.length, messages.bills.expenseCount),
+	].join(" · ");
+
 	const summary = hasExpenses
 		? interpolate(messages.bills.settleSummary, {
 				total: money(billTotal(bill)),
@@ -78,7 +96,7 @@ export const BillEditor = ({
 						to="/$lang/bills"
 					/>
 				}
-				subtitle={formatDay(bill.createdAt, lang)}
+				subtitle={subtitle}
 				title={bill.name}
 			/>
 

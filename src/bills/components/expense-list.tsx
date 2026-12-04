@@ -32,7 +32,9 @@ export const ExpenseList = ({
 
 	return (
 		<section className="flex flex-col gap-3">
-			<h2 className="font-bold text-lg">{messages.bills.expensesTitle}</h2>
+			<h2 className="font-extrabold text-sm uppercase tracking-wide">
+				{messages.bills.expensesTitle}
+			</h2>
 
 			{bill.expenses.map((expense) => (
 				<ExpenseCard

@@ -1,4 +1,11 @@
-import type { Bill, Expense, Person } from "@/bills/contract";
+import {
+	type Bill,
+	type Companion,
+	type Expense,
+	MAX_PEOPLE,
+	type Person,
+} from "@/bills/contract";
+import { billParticipants } from "@/bills/people";
 import { getPendingTransfers, getTransfers } from "@/bills/settlement";
 
 /**
@@ -6,7 +13,7 @@ import { getPendingTransfers, getTransfers } from "@/bills/settlement";
  * returns the next one. Screens save the result; nothing here touches storage.
  */
 
-/** Short ids keep share links small: `p1`, `p2`… and `e1`, `e2`… */
+/** Short ids keep share links small: `p1`, `p2`…, `c1`, `c2`… and `e1`, `e2`… */
 const nextId = (prefix: string, taken: { id: string }[]): string => {
 	const numbers = taken.map((item) => Number(item.id.slice(prefix.length)));
 	const highest = Math.max(0, ...numbers.filter(Number.isFinite));
@@ -32,28 +39,103 @@ export const renameBill = (bill: Bill, name: string): Bill => ({
 	name,
 });
 
-/** Names are unique per bill, ignoring case: two "Ana" would be unreadable. */
+/**
+ * Names are unique per bill, companions included, ignoring case: two "Ana"
+ * would be unreadable.
+ */
 export const isNameTaken = (bill: Bill, name: string): boolean => {
 	const key = name.toLocaleLowerCase();
-	return bill.people.some((person) => person.name.toLocaleLowerCase() === key);
+	return billParticipants(bill).some(
+		(participant) => participant.name.toLocaleLowerCase() === key,
+	);
 };
 
+/** People and companions together, the most a bill takes. */
+export const isBillFull = (bill: Bill): boolean =>
+	billParticipants(bill).length >= MAX_PEOPLE;
+
 export const addPerson = (bill: Bill, name: string): Bill => {
-	const person: Person = { id: nextId("p", bill.people), name };
+	const person: Person = { id: nextId("p", bill.people), name, companions: [] };
 	return { ...bill, people: [...bill.people, person] };
 };
 
-/** Someone who paid or joined an expense has to leave it first. */
-export const isInAnExpense = (bill: Bill, personId: string): boolean =>
-	bill.expenses.some(
-		(expense) =>
-			expense.participantIds.includes(personId) ||
-			expense.payments.some((payment) => payment.personId === personId),
-	);
+export const renamePerson = ({
+	bill,
+	personId,
+	name,
+}: {
+	bill: Bill;
+	personId: string;
+	name: string;
+}): Bill => ({
+	...bill,
+	people: bill.people.map((person) =>
+		person.id === personId ? { ...person, name } : person,
+	),
+});
 
+/**
+ * Someone the host pays for. Like a new person, they join the expenses
+ * written from now on, not the ones already there.
+ */
+export const addCompanion = ({
+	bill,
+	hostId,
+	name,
+}: {
+	bill: Bill;
+	hostId: string;
+	name: string;
+}): Bill => {
+	const companions = bill.people.flatMap((person) => person.companions);
+	const companion: Companion = { id: nextId("c", companions), name };
+	return {
+		...bill,
+		people: bill.people.map((person) =>
+			person.id === hostId
+				? { ...person, companions: [...person.companions, companion] }
+				: person,
+		),
+	};
+};
+
+/**
+ * Who keeps someone in the bill: the name of the first of them or their
+ * companions who paid or joined an expense, or `null` when they can leave.
+ */
+export const findInExpense = (
+	bill: Bill,
+	participantId: string,
+): string | null => {
+	const isInAnExpense = (id: string) =>
+		bill.expenses.some(
+			(expense) =>
+				expense.participantIds.includes(id) ||
+				expense.payments.some((payment) => payment.personId === id),
+		);
+	const blocking = billParticipants(bill).find(
+		(participant) =>
+			(participant.id === participantId ||
+				participant.hostId === participantId) &&
+			isInAnExpense(participant.id),
+	);
+	return blocking?.name ?? null;
+};
+
+/** Their companions leave with them. */
 export const removePerson = (bill: Bill, personId: string): Bill => ({
 	...bill,
 	people: bill.people.filter((person) => person.id !== personId),
+});
+
+export const removeCompanion = (bill: Bill, companionId: string): Bill => ({
+	...bill,
+	people: bill.people.map((person) => ({
+		...person,
+		companions: person.companions.filter(
+			(companion) => companion.id !== companionId,
+		),
+	})),
 });
 
 export const newExpenseId = (bill: Bill): string => nextId("e", bill.expenses);

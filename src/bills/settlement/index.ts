@@ -1,11 +1,14 @@
 import type { Bill, Expense } from "@/bills/contract";
+import { billParticipants, type Participant } from "@/bills/people";
 
 export type Balance = {
 	personId: string;
 	/** Everything this person put down. */
 	paid: number;
-	/** Their part of the expenses they joined. */
+	/** Their part of the expenses they joined, plus their companions'. */
 	share: number;
+	/** How much of `share` is for their companions. */
+	coveredShare: number;
 	/** `paid - share`: positive gets money back, negative owes it. */
 	balance: number;
 };
@@ -37,12 +40,73 @@ export const splitAmount = (amount: number, count: number): number[] => {
 	);
 };
 
-/** Each expense split among its own participants, in the bill's people order. */
+/** One expense's split: each participant's part, in participant order. */
+export const splitExpense = (
+	bill: Bill,
+	{ participantIds, total }: { participantIds: string[]; total: number },
+): { participant: Participant; amount: number }[] => {
+	const participants = billParticipants(bill).filter((participant) =>
+		participantIds.includes(participant.id),
+	);
+	const amounts = splitAmount(total, participants.length);
+	return participants.map((participant, index) => ({
+		participant,
+		amount: amounts[index] ?? 0,
+	}));
+};
+
+/** A host who pays for companions in one expense, and what they put in. */
+export type Cover = {
+	hostId: string;
+	companionNames: string[];
+	/** Whether the host shares the expense too, or only pays for others. */
+	isHostIn: boolean;
+	/** The host's whole part: their own, if they are in, plus their companions'. */
+	amount: number;
+};
+
+/** One entry per host with a companion in the expense, in people order. */
+export const getCovers = (
+	bill: Bill,
+	split: { participantIds: string[]; total: number },
+): Cover[] => {
+	const covers = new Map<string, Cover>();
+	const parts = splitExpense(bill, split);
+
+	for (const { participant } of parts) {
+		if (participant.isCompanion && !covers.has(participant.hostId)) {
+			covers.set(participant.hostId, {
+				hostId: participant.hostId,
+				companionNames: [],
+				isHostIn: split.participantIds.includes(participant.hostId),
+				amount: 0,
+			});
+		}
+	}
+
+	for (const { participant, amount } of parts) {
+		const cover = covers.get(participant.hostId);
+		if (!cover) {
+			continue;
+		}
+		cover.amount += amount;
+		if (participant.isCompanion) {
+			cover.companionNames.push(participant.name);
+		}
+	}
+
+	return [...covers.values()];
+};
+
+/**
+ * Each expense split among its own participants. A companion's part lands on
+ * their host: companions never pay and never get paid.
+ */
 export const getBalances = (bill: Bill): Balance[] => {
 	const balances = new Map<string, Balance>(
 		bill.people.map((person) => [
 			person.id,
-			{ personId: person.id, paid: 0, share: 0, balance: 0 },
+			{ personId: person.id, paid: 0, share: 0, coveredShare: 0, balance: 0 },
 		]),
 	);
 
@@ -54,16 +118,20 @@ export const getBalances = (bill: Bill): Balance[] => {
 			}
 		}
 
-		const participants = bill.people.filter((person) =>
-			expense.participantIds.includes(person.id),
-		);
-		const shares = splitAmount(expenseTotal(expense), participants.length);
-		participants.forEach((person, index) => {
-			const participant = balances.get(person.id);
-			if (participant) {
-				participant.share += shares[index] ?? 0;
-			}
+		const parts = splitExpense(bill, {
+			participantIds: expense.participantIds,
+			total: expenseTotal(expense),
 		});
+		for (const { participant, amount } of parts) {
+			const host = balances.get(participant.hostId);
+			if (!host) {
+				continue;
+			}
+			host.share += amount;
+			if (participant.isCompanion) {
+				host.coveredShare += amount;
+			}
+		}
 	}
 
 	return [...balances.values()].map((entry) => ({

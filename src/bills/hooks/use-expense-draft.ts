@@ -8,7 +8,7 @@ import {
 	MAX_AMOUNT,
 } from "@/bills/contract";
 import { formatAmountInput, parseAmount } from "@/bills/money";
-import { findPerson } from "@/bills/people";
+import { billParticipants, findPerson } from "@/bills/people";
 import type { Locale } from "@/config/app";
 import { getMessages, interpolate } from "@/i18n";
 
@@ -42,7 +42,8 @@ export const useExpenseDraft = ({
 		})) ?? [],
 	);
 	const [participantIds, setParticipantIds] = useState<string[]>(
-		expense?.participantIds ?? bill.people.map((person) => person.id),
+		expense?.participantIds ??
+			billParticipants(bill).map((participant) => participant.id),
 	);
 	const [error, setError] = useState<string | null>(null);
 
@@ -71,14 +72,14 @@ export const useExpenseDraft = ({
 		);
 	};
 
-	/** Keeps the bill's people order, so splits stay the same on every phone. */
-	const toggleParticipant = (personId: string) => {
-		const isIn = participantIds.includes(personId);
+	/** Keeps the bill's participant order, so stored ids read the same way. */
+	const toggleParticipant = (participantId: string) => {
+		const isIn = participantIds.includes(participantId);
 		setParticipantIds(
-			bill.people
-				.map((person) => person.id)
+			billParticipants(bill)
+				.map((participant) => participant.id)
 				.filter((id) =>
-					id === personId ? !isIn : participantIds.includes(id),
+					id === participantId ? !isIn : participantIds.includes(id),
 				),
 		);
 	};

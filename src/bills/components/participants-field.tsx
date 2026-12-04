@@ -1,8 +1,10 @@
 import { CheckIcon } from "lucide-react";
 
+import { billMoney } from "@/bills/bill-money";
 import type { Bill } from "@/bills/contract";
 import type { ExpenseDraft } from "@/bills/hooks/use-expense-draft";
-import { leftOutNames } from "@/bills/people";
+import { billParticipants, findPerson, leftOutNames } from "@/bills/people";
+import { getCovers } from "@/bills/settlement";
 import { splitSummary } from "@/bills/split-summary";
 import type { Locale } from "@/config/app";
 import { formatList, getMessages, interpolate, plural } from "@/i18n";
@@ -10,8 +12,9 @@ import { cn } from "@/lib/utils";
 import { PlayerAvatar } from "@/ui/player-avatar";
 
 /**
- * Who shares the expense. Leaving someone out keeps it off their balance;
- * the box below says how much each one in pays and who the rest cover.
+ * Who shares the expense, companions included. Leaving someone out keeps it
+ * off their balance; the box below says how much each one in pays, who the
+ * rest cover, and what each host puts in for their companions.
  */
 export const ParticipantsField = ({
 	bill,
@@ -23,8 +26,14 @@ export const ParticipantsField = ({
 	lang: Locale;
 }) => {
 	const messages = getMessages(lang);
+	const money = billMoney(bill, lang);
+	const participants = billParticipants(bill);
 	const count = draft.participantIds.length;
 	const leftOut = leftOutNames(bill, draft.participantIds);
+	const covers = getCovers(bill, {
+		participantIds: draft.participantIds,
+		total: draft.total,
+	});
 
 	return (
 		<fieldset className="flex flex-col gap-3">
@@ -33,8 +42,8 @@ export const ParticipantsField = ({
 			</legend>
 
 			<div className="grid grid-cols-2 gap-2">
-				{bill.people.map((person, seat) => {
-					const isIn = draft.participantIds.includes(person.id);
+				{participants.map((participant) => {
+					const isIn = draft.participantIds.includes(participant.id);
 					return (
 						<button
 							aria-pressed={isIn}
@@ -43,17 +52,30 @@ export const ParticipantsField = ({
 								isIn
 									? "border-foreground bg-card shadow-sticker-sm"
 									: "border-input border-dashed text-muted-foreground",
+								isIn && participant.isCompanion && "border-dashed",
 							)}
-							key={person.id}
-							onClick={() => draft.toggleParticipant(person.id)}
+							key={participant.id}
+							onClick={() => draft.toggleParticipant(participant.id)}
 							type="button"
 						>
 							<PlayerAvatar
-								className={isIn ? undefined : "opacity-40"}
-								name={person.name}
-								seat={seat}
+								className={cn(
+									participant.isCompanion && "border-dashed",
+									isIn ? undefined : "opacity-40",
+								)}
+								name={participant.name}
+								seat={participant.seat}
 							/>
-							<span className="min-w-0 flex-1 truncate">{person.name}</span>
+							<span className="flex min-w-0 flex-1 flex-col leading-tight">
+								<span className="truncate">{participant.name}</span>
+								{participant.isCompanion ? (
+									<span className="truncate text-muted-foreground text-xs">
+										{interpolate(messages.bills.companionOf, {
+											name: findPerson(bill, participant.hostId).name,
+										})}
+									</span>
+								) : null}
+							</span>
 							{isIn ? (
 								<CheckIcon
 									aria-hidden="true"
@@ -73,18 +95,38 @@ export const ParticipantsField = ({
 							lang,
 							total: draft.total,
 							count,
-							peopleCount: bill.people.length,
+							peopleCount: participants.length,
 							currency: bill.currency,
 						})}
 					</strong>
-					<span className="text-muted-foreground text-sm">
-						{leftOut.length === 0
-							? messages.bills.everyoneIn
-							: interpolate(
-									plural(lang, leftOut.length, messages.bills.othersCover),
-									{ names: formatList(lang, leftOut) },
-								)}
-					</span>
+					{leftOut.length > 0 ? (
+						<span className="text-muted-foreground text-sm">
+							{interpolate(
+								plural(lang, leftOut.length, messages.bills.othersCover),
+								{ names: formatList(lang, leftOut) },
+							)}
+						</span>
+					) : null}
+					{/* The host's line already says everyone is in. */}
+					{leftOut.length === 0 && covers.length === 0 ? (
+						<span className="text-muted-foreground text-sm">
+							{messages.bills.everyoneIn}
+						</span>
+					) : null}
+					{covers.map((cover) => (
+						<span className="text-muted-foreground text-sm" key={cover.hostId}>
+							{interpolate(
+								cover.isHostIn
+									? messages.bills.coverIn
+									: messages.bills.coverOut,
+								{
+									host: findPerson(bill, cover.hostId).name,
+									amount: money(cover.amount),
+									names: formatList(lang, cover.companionNames),
+								},
+							)}
+						</span>
+					))}
 				</p>
 			) : null}
 		</fieldset>

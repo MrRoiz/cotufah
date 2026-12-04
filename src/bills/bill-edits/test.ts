@@ -1,17 +1,22 @@
 import { describe, expect, it } from "vitest";
 
 import {
+	addCompanion,
 	addPerson,
-	isInAnExpense,
+	findInExpense,
+	isBillFull,
 	isNameTaken,
 	newExpenseId,
+	removeCompanion,
 	removeExpense,
+	removePerson,
+	renamePerson,
 	reopenBill,
 	saveExpense,
 	togglePaid,
 	undoLastPaid,
 } from "@/bills/bill-edits";
-import type { Bill } from "@/bills/contract";
+import { type Bill, billSchema, MAX_PEOPLE } from "@/bills/contract";
 import { getTransfers } from "@/bills/settlement";
 import {
 	describeTransfers,
@@ -193,7 +198,11 @@ describe("people", () => {
 
 	it("new people get the next id in order", () => {
 		const bill = addPerson(twoDebts(), "Eva");
-		expect(bill.people.at(-1)).toEqual({ id: "p5", name: "Eva" });
+		expect(bill.people.at(-1)).toEqual({
+			id: "p5",
+			name: "Eva",
+			companions: [],
+		});
 	});
 
 	it("someone who only paid is still part of an expense", () => {
@@ -202,8 +211,132 @@ describe("people", () => {
 			expenses: [{ name: "Domicilio", paid: { Ana: 30_000 }, among: ["Beto"] }],
 		});
 
-		expect(isInAnExpense(bill, "p1")).toBe(true);
-		expect(isInAnExpense(bill, "p2")).toBe(true);
-		expect(isInAnExpense(bill, "p3")).toBe(false);
+		expect(findInExpense(bill, "p1")).toBe("Ana");
+		expect(findInExpense(bill, "p2")).toBe("Beto");
+		expect(findInExpense(bill, "p3")).toBeNull();
+	});
+});
+
+describe("companions", () => {
+	const crew = (): Bill =>
+		testBill({
+			people: ["Ana", "Oscar"],
+			companions: { Oscar: ["Laura"] },
+		});
+
+	it("get `c` ids that keep counting across hosts", () => {
+		const bill = addCompanion({
+			bill: addCompanion({ bill: crew(), hostId: "p1", name: "Hijo" }),
+			hostId: "p2",
+			name: "Mamá",
+		});
+
+		expect(bill.people.map((person) => person.companions)).toEqual([
+			[{ id: "c2", name: "Hijo" }],
+			[
+				{ id: "c1", name: "Laura" },
+				{ id: "c3", name: "Mamá" },
+			],
+		]);
+		expect(billSchema.safeParse(bill).success).toBe(true);
+	});
+
+	it("names are unique across people and companions, ignoring case", () => {
+		const bill = crew();
+		expect(isNameTaken(bill, "laura")).toBe(true);
+		expect(isNameTaken(addPerson(bill, "Eva"), "EVA")).toBe(true);
+		expect(isNameTaken(bill, "Laurita")).toBe(false);
+	});
+
+	it("count toward the most people a bill takes", () => {
+		const people = Array.from(
+			{ length: MAX_PEOPLE - 1 },
+			(_, index) => `P${index + 1}`,
+		);
+		const almostFull = testBill({ people });
+		expect(isBillFull(almostFull)).toBe(false);
+
+		const full = addCompanion({ bill: almostFull, hostId: "p1", name: "Bebé" });
+		expect(isBillFull(full)).toBe(true);
+		expect(billSchema.safeParse(full).success).toBe(true);
+
+		const tooMany = addCompanion({ bill: full, hostId: "p2", name: "Otro" });
+		expect(billSchema.safeParse(tooMany).success).toBe(false);
+	});
+
+	it("a companion in an expense keeps their host in the bill", () => {
+		const bill = testBill({
+			people: ["Ana", "Oscar"],
+			companions: { Oscar: ["Laura"] },
+			expenses: [
+				{ name: "Taxi", paid: { Ana: 20_000 }, among: ["Ana", "Laura"] },
+			],
+		});
+
+		expect(findInExpense(bill, "p2")).toBe("Laura");
+		expect(findInExpense(bill, "c1")).toBe("Laura");
+	});
+
+	it("a host in an expense does not keep a companion who is not", () => {
+		const bill = testBill({
+			people: ["Ana", "Oscar"],
+			companions: { Oscar: ["Laura"] },
+			expenses: [{ name: "Taxi", paid: { Oscar: 20_000 }, among: ["Ana"] }],
+		});
+
+		expect(findInExpense(bill, "p2")).toBe("Oscar");
+		expect(findInExpense(bill, "c1")).toBeNull();
+		expect(removeCompanion(bill, "c1").people[1]?.companions).toEqual([]);
+	});
+
+	it("stay with their host when the host is renamed", () => {
+		const bill = renamePerson({ bill: crew(), personId: "p2", name: "Óscar" });
+		expect(bill.people[1]).toEqual({
+			id: "p2",
+			name: "Óscar",
+			companions: [{ id: "c1", name: "Laura" }],
+		});
+	});
+
+	it("leave with their host", () => {
+		const bill = removePerson(crew(), "p2");
+		expect(bill.people).toEqual([{ id: "p1", name: "Ana", companions: [] }]);
+		expect(isNameTaken(bill, "Laura")).toBe(false);
+	});
+
+	it("adding one leaves the expenses, and their paid marks, alone", () => {
+		const paid = togglePaid({
+			bill: twoDebts(),
+			key: keyOf(twoDebts(), "Beto → Ana 50000"),
+			now: NOW,
+		});
+		const bill = addCompanion({ bill: paid, hostId: "p2", name: "Nena" });
+
+		expect(bill.expenses).toEqual(paid.expenses);
+		expect(bill.paidTransfers).toEqual(paid.paidTransfers);
+	});
+
+	it("joining an expense later drops the paid marks it changes", () => {
+		const paid = togglePaid({
+			bill: twoDebts(),
+			key: keyOf(twoDebts(), "Beto → Ana 50000"),
+			now: NOW,
+		});
+		const withNena = addCompanion({ bill: paid, hostId: "p2", name: "Nena" });
+		const lunch = withNena.expenses[0];
+		if (!lunch) {
+			throw new Error("no lunch");
+		}
+
+		// Nena joins lunch: Beto now owes his part and hers.
+		const bill = saveExpense(withNena, {
+			...lunch,
+			participantIds: [...lunch.participantIds, "c1"],
+		});
+
+		expect(describeTransfers(bill, getTransfers(bill))).toContain(
+			"Beto → Ana 66666",
+		);
+		expect(bill.paidTransfers).toEqual([]);
 	});
 });

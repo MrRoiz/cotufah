@@ -1,14 +1,17 @@
 import { ArrowRightIcon, CheckIcon } from "lucide-react";
 import { billMoney } from "@/bills/bill-money";
 import type { Bill } from "@/bills/contract";
-import { findPerson } from "@/bills/people";
+import { coveredNames, findPerson } from "@/bills/people";
 import type { Transfer } from "@/bills/settlement";
 import type { Locale } from "@/config/app";
-import { getMessages, interpolate } from "@/i18n";
+import { formatList, getMessages, interpolate } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { PlayerAvatar } from "@/ui/player-avatar";
 
-/** One transfer to make, and the toggle that marks it as paid. */
+/**
+ * One transfer to make, and the toggle that marks it as paid. A payer who
+ * pays for companions sees that their part is in it.
+ */
 export const TransferCard = ({
 	bill,
 	transfer,
@@ -29,6 +32,7 @@ export const TransferCard = ({
 	const { name: from, seat: fromSeat } = findPerson(bill, transfer.fromId);
 	const { name: to, seat: toSeat } = findPerson(bill, transfer.toId);
 	const money = billMoney(bill, lang);
+	const covered = coveredNames(bill, transfer.fromId);
 
 	return (
 		<li
@@ -54,6 +58,18 @@ export const TransferCard = ({
 				<span className="break-words text-muted-foreground text-sm">
 					{interpolate(messages.bills.pays, { from, to })}
 				</span>
+				{covered.length > 0 ? (
+					<span className="flex items-center gap-1.5 font-bold text-muted-foreground text-xs">
+						<PlayerAvatar
+							className="size-5 border-dashed text-[0.625rem]"
+							name={covered[0] ?? ""}
+							seat={fromSeat}
+						/>
+						{interpolate(messages.bills.transferCovers, {
+							names: formatList(lang, covered),
+						})}
+					</span>
+				) : null}
 			</span>
 			<button
 				aria-label={interpolate(messages.bills.paidLabel, { from, to })}

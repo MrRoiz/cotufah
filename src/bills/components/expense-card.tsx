@@ -1,12 +1,16 @@
 import { billMoney } from "@/bills/bill-money";
 import type { Bill, Expense } from "@/bills/contract";
-import { findPerson, leftOutNames } from "@/bills/people";
-import { expenseTotal } from "@/bills/settlement";
+import { billParticipants, findPerson, leftOutNames } from "@/bills/people";
+import { expenseTotal, getCovers } from "@/bills/settlement";
 import { splitSummary } from "@/bills/split-summary";
 import type { Locale } from "@/config/app";
 import { formatList, getMessages, interpolate, plural } from "@/i18n";
+import { PlayerAvatar } from "@/ui/player-avatar";
 
-/** One expense at a glance: total, who paid what, and who shares it. */
+/**
+ * One expense at a glance: total, who paid what, who shares it, and what
+ * each host puts in for their companions.
+ */
 export const ExpenseCard = ({
 	bill,
 	expense,
@@ -22,6 +26,10 @@ export const ExpenseCard = ({
 	const money = billMoney(bill, lang);
 	const total = expenseTotal(expense);
 	const leftOut = leftOutNames(bill, expense.participantIds);
+	const covers = getCovers(bill, {
+		participantIds: expense.participantIds,
+		total,
+	});
 
 	const payments = expense.payments
 		.map(
@@ -33,7 +41,7 @@ export const ExpenseCard = ({
 		lang,
 		total,
 		count: expense.participantIds.length,
-		peopleCount: bill.people.length,
+		peopleCount: billParticipants(bill).length,
 		currency: bill.currency,
 	});
 
@@ -50,6 +58,23 @@ export const ExpenseCard = ({
 				{payments}
 			</span>
 			<span className="text-sm">{split}</span>
+			{covers.map((cover) => (
+				<span
+					className="flex w-fit items-center gap-1.5 rounded-full bg-muted py-0.5 pr-2.5 pl-0.5 font-bold text-xs"
+					key={cover.hostId}
+				>
+					<PlayerAvatar
+						className="size-5 border-dashed text-[0.625rem]"
+						name={cover.companionNames[0] ?? ""}
+						seat={findPerson(bill, cover.hostId).seat}
+					/>
+					{interpolate(messages.bills.coverPill, {
+						host: findPerson(bill, cover.hostId).name,
+						names: formatList(lang, cover.companionNames),
+						amount: money(cover.amount),
+					})}
+				</span>
+			))}
 			{leftOut.length > 0 ? (
 				<span className="w-fit rounded-full bg-muted px-2.5 py-0.5 font-bold text-xs">
 					{interpolate(plural(lang, leftOut.length, messages.bills.leftOut), {

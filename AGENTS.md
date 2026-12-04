@@ -65,8 +65,8 @@ handing work off.
 
 | Module | What its `test.ts` pins down |
 |---|---|
-| `bills/settlement/` | splits and leftovers, balances, greedy transfers, random-bill invariants |
-| `bills/bill-edits/` | paid marks, settling, undo, reopen, stale marks after an edit, ids |
+| `bills/settlement/` | splits and leftovers, balances, greedy transfers, companions and covers, random-bill invariants |
+| `bills/bill-edits/` | paid marks, settling, undo, reopen, stale marks after an edit, ids, companions |
 | `bills/money/` | reading typed amounts (COP and USD), formatting, round trips |
 | `bills/share-bill/` | share-link round trips, QR size, rejecting broken or hostile links |
 
@@ -155,9 +155,10 @@ src/
 │  ├─ saved-bills.ts      # localStorage store (`app.bills`) + createBill
 │  ├─ share-bill/         # deflate + base64url share payload (+ test.ts)
 │  ├─ test-bill.ts        # test-only builder: bills written with names
-│  ├─ people.ts           # findPerson (name + seat), leftOutNames
+│  ├─ people.ts           # findPerson (name + seat), billParticipants (people + companions), leftOutNames
 │  ├─ {bill-money,format-day,settle-status,split-summary,write-error}.ts
 │  ├─ components/{bill-card,bill-editor,bill-not-found,bills-empty,people-field}.tsx
+│  ├─ components/{person-chip,add-person-chip,person-sheet,companions-field,name-field}.tsx
 │  ├─ components/{expense-list,expense-card,expense-sheet,payers-field,participants-field}.tsx
 │  ├─ components/{transfer-card,balances-table,settled-bill,share-bill-button}.tsx
 │  ├─ hooks/{use-saved-bills,use-saved-bill,use-expense-draft}.ts
@@ -301,8 +302,11 @@ mismatch on hydration.
 with any amounts; a subset of participants who split the total equally) and "paid" marks,
 stored under the brand-free key `app.bills` and validated with `bills/contract.ts`. Amounts are
 integers in the currency's smallest unit (whole pesos for COP, cents for USD); the currency is
-fixed per bill from the locale it was made in. Leftover units of a split go one each to the
-first participants in the bill's people order, so balances always sum to zero. Settling is
+fixed per bill from the locale it was made in. A person can bring **companions** (`Oscar` pays
+for `Laura`): names only, they join expenses like anyone else but never pay or appear in a
+transfer, and their share lands on the host's balance. People and companions together are
+capped at `MAX_PEOPLE`. Leftover units of a split go one each to the first participants in
+participant order (each person, then their companions), so balances always sum to zero. Settling is
 greedy (biggest debtor pays biggest creditor). A paid mark is keyed by `from>to:amount`, so an
 edit that changes the transfers drops the stale marks. Marking the last transfer sets
 `settledAt` and the bill becomes read-only until "Reabrir". Every edit saves immediately. A

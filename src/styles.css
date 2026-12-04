@@ -45,6 +45,7 @@
 	--accent-fuchsia: oklch(0.6725 0.2332 1.92);
 	--accent-cyan: oklch(0.8397 0.1363 212.94);
 	--accent-plum: oklch(0.3261 0.0997 321.97);
+	--accent-plum-foreground: var(--paper);
 
 	/* Text that sits on an accent fill. Fixed ink in both modes: cream on lime
 	   fails contrast, so accent surfaces never use `foreground`. */
@@ -121,6 +122,7 @@
 	--color-accent-fuchsia: var(--accent-fuchsia);
 	--color-accent-cyan: var(--accent-cyan);
 	--color-accent-plum: var(--accent-plum);
+	--color-accent-plum-foreground: var(--accent-plum-foreground);
 	--color-accent-ink: var(--accent-ink);
 	--color-qr-paper: var(--qr-paper);
 

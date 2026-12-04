@@ -260,6 +260,7 @@ export const en = {
 		columnBalance: "Balance",
 		balanceCovers: "Of that {share}, {amount} is for {names}.",
 		transferCovers: "Includes {names}'s part",
+		transferCoversMany: "Includes {count} companions' part",
 		editExpenses: "Edit expenses",
 		share: "Share",
 		undo: "Undo",

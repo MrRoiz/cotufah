@@ -264,6 +264,7 @@ export const es: Messages = {
 		columnBalance: "Saldo",
 		balanceCovers: "De esos {share}, {amount} son de {names}.",
 		transferCovers: "Incluye la parte de {names}",
+		transferCoversMany: "Incluye la parte de {count} acompañantes",
 		editExpenses: "Editar gastos",
 		share: "Compartir",
 		undo: "Deshacer",

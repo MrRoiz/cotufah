@@ -95,7 +95,7 @@ export const BalancesTable = ({
 														// A failed write shows its error and keeps the row open.
 														if (onChange(next)) {
 															setOpenId(null);
-															toast(messages.bills.adjustSaved, {
+															toast.success(messages.bills.adjustSaved, {
 																description: savedLine,
 															});
 														}

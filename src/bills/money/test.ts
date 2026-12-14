@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { formatAmountInput, formatMoney, parseAmount } from "@/bills/money";
+import {
+	currencySymbol,
+	formatAmountInput,
+	formatMoney,
+	parseAmount,
+} from "@/bills/money";
 
 /** Intl puts a no-break space between "$" and the number in es-CO. */
 const plainSpaces = (text: string): string => text.replace(/ /g, " ");
@@ -77,5 +82,12 @@ describe("formatAmountInput ↔ parseAmount", () => {
 	] as const)("%i %s in %s survives a round trip", (amount, currency, locale) => {
 		const shown = formatAmountInput({ amount, currency, locale });
 		expect(parseAmount(shown, currency)).toBe(amount);
+	});
+});
+
+describe("currencySymbol", () => {
+	it("shows the sign the formatted amounts use", () => {
+		expect(currencySymbol({ currency: "COP", locale: "es" })).toBe("$");
+		expect(currencySymbol({ currency: "USD", locale: "en" })).toBe("$");
 	});
 });

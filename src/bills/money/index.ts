@@ -40,6 +40,18 @@ const cachedFormatter = (
 	return formatter;
 };
 
+const moneyFormatter = (currency: Currency, locale: Locale) =>
+	cachedFormatter(
+		`money:${currency}:${locale}`,
+		() =>
+			new Intl.NumberFormat(numberLocale[locale], {
+				style: "currency",
+				currency,
+				minimumFractionDigits: fractionDigits[currency],
+				maximumFractionDigits: fractionDigits[currency],
+			}),
+	);
+
 export const formatMoney = ({
 	amount,
 	currency,
@@ -48,19 +60,23 @@ export const formatMoney = ({
 	amount: number;
 	currency: Currency;
 	locale: Locale;
+}): string =>
+	moneyFormatter(currency, locale).format(amount / minorPerUnit(currency));
+
+/** The sign an amount field shows before the number: "$" for pesos and dollars. */
+export const currencySymbol = ({
+	currency,
+	locale,
+}: {
+	currency: Currency;
+	locale: Locale;
 }): string => {
-	const digits = fractionDigits[currency];
-	const formatter = cachedFormatter(
-		`money:${currency}:${locale}`,
-		() =>
-			new Intl.NumberFormat(numberLocale[locale], {
-				style: "currency",
-				currency,
-				minimumFractionDigits: digits,
-				maximumFractionDigits: digits,
-			}),
-	);
-	return formatter.format(amount / minorPerUnit(currency));
+	const parts = moneyFormatter(currency, locale).formatToParts(0);
+	const symbol = parts.find((part) => part.type === "currency")?.value;
+	if (symbol === undefined) {
+		throw new Error(`No currency sign for ${currency} in ${locale}`);
+	}
+	return symbol;
 };
 
 /** The amount as typed into a field, before the field shows it again. */

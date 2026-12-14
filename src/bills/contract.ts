@@ -55,6 +55,9 @@ export const expenseSchema = z.object({
 	participantIds: z.array(idSchema).min(1).max(MAX_PEOPLE),
 });
 
+/** Marks made before keys dropped the amount (`p2>p1:20000`) keep counting. */
+const withoutAmount = (key: string): string => key.replace(/:\d+$/, "");
+
 /**
  * One bill, as stored and as shared. Every payer must be one of the bill's
  * people, every participant one of its people or companions, and nobody pays
@@ -70,7 +73,9 @@ export const billSchema = z
 		people: z.array(personSchema).max(MAX_PEOPLE),
 		expenses: z.array(expenseSchema).max(MAX_EXPENSES),
 		/** Keys of the transfers marked as paid (see `transferKey`). */
-		paidTransfers: z.array(z.string().max(160)).max(MAX_PEOPLE * MAX_PEOPLE),
+		paidTransfers: z
+			.array(z.string().max(160).transform(withoutAmount))
+			.max(MAX_PEOPLE * MAX_PEOPLE),
 		/** Set when the last transfer is paid: the bill is read-only from then on. */
 		settledAt: z.number().int().nonnegative().optional(),
 	})

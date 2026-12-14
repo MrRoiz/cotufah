@@ -94,7 +94,7 @@ describe("paid marks and settling", () => {
 			people: ["Ana", "Beto"],
 			expenses: [{ name: "Vaca", paid: { Ana: 10_000, Beto: 10_000 } }],
 		});
-		const marked = togglePaid({ bill: even, key: "p1>p2:1", now: NOW });
+		const marked = togglePaid({ bill: even, key: "p1>p2", now: NOW });
 
 		expect(marked.settledAt).toBeUndefined();
 	});
@@ -210,6 +210,65 @@ describe("a paid mark freezes the split", () => {
 		const bill = twoDebts();
 		expect(newExpenseId(bill)).toBe("e3");
 		expect(newExpenseId(removeExpense(bill, "e1"))).toBe("e3");
+	});
+});
+
+/**
+ * Marks saved before keys dropped the amount, on the 25 Dic night: back then
+ * Random owed Oscar 27.499 and Cris 22.501; today the split says 27.500 and
+ * 22.500. Each bill goes through `billSchema`, as storage reads it.
+ */
+describe("marks saved with the amount in the key", () => {
+	const night = testBill({
+		people: ["Oscar", "Cris", "Random"],
+		adjust: { Random: { cap: 50_000 } },
+		expenses: [
+			{ name: "Cerveza", paid: { Cris: 80_000 } },
+			{ name: "Carne", paid: { Oscar: 70_000 } },
+			{ name: "Taxi", paid: { Oscar: 15_000 } },
+		],
+	});
+	const stored = (paidTransfers: string[], settledAt?: number): Bill =>
+		billSchema.parse({ ...night, paidTransfers, settledAt });
+
+	it("still mark today's transfer, even though its amount moved", () => {
+		const bill = stored(["p3>p1:27499"]);
+		expect(bill.paidTransfers).toEqual([keyOf(bill, "Random → Oscar 27500")]);
+		expect(isFrozen(bill)).toBe(true);
+		expect(bill.settledAt).toBeUndefined();
+	});
+
+	it("can be taken back, which unfreezes the bill", () => {
+		const bill = stored(["p3>p1:27499"]);
+		const key = keyOf(bill, "Random → Oscar 27500");
+		expect(paidCheck({ bill, key })).toBe("unmarkLast");
+
+		const unmarked = togglePaid({ bill, key, now: NOW });
+		expect(unmarked.paidTransfers).toEqual([]);
+		expect(isFrozen(unmarked)).toBe(false);
+	});
+
+	it("a bill settled back then stays settled, and undo still reopens it", () => {
+		const bill = stored(["p3>p1:27499", "p3>p2:22501"], NOW);
+		expect(bill.settledAt).toBe(NOW);
+		expect(bill.paidTransfers).toEqual([
+			keyOf(bill, "Random → Oscar 27500"),
+			keyOf(bill, "Random → Cris 22500"),
+		]);
+
+		const undone = undoLastPaid({ bill, now: NOW });
+		expect(undone.settledAt).toBeUndefined();
+		expect(undone.paidTransfers).toEqual([keyOf(bill, "Random → Oscar 27500")]);
+	});
+
+	it("a new mark joins the old one and settles the bill", () => {
+		const bill = stored(["p3>p1:27499"]);
+		const settled = togglePaid({
+			bill,
+			key: keyOf(bill, "Random → Cris 22500"),
+			now: NOW,
+		});
+		expect(settled.settledAt).toBe(NOW);
 	});
 });
 

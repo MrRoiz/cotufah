@@ -90,7 +90,7 @@ describe("share links", () => {
 
 	it("drops marks for transfers the bill doesn't have", async () => {
 		const back = await decodeBill(
-			await handMadeLink({ ...validPayload, k: ["p2>p1:1"], s: 1 }),
+			await handMadeLink({ ...validPayload, k: ["p1>p2"], s: 1 }),
 		);
 		expect(back?.paidTransfers).toEqual([]);
 		expect(back?.settledAt).toBeUndefined();
@@ -114,10 +114,17 @@ describe("share links", () => {
 		const back = await decodeBill(
 			await handMadeLink({
 				...validPayload,
-				k: ["p2>p1:20000", "p2>p1:20000", "p2>p1:1"],
+				k: ["p2>p1", "p2>p1", "p1>p2"],
 			}),
 		);
-		expect(back?.paidTransfers).toEqual(["p2>p1:20000"]);
+		expect(back?.paidTransfers).toEqual(["p2>p1"]);
+	});
+
+	it("reads marks from older links, whatever amount they were made for", async () => {
+		const back = await decodeBill(
+			await handMadeLink({ ...validPayload, k: ["p2>p1:19999"] }),
+		);
+		expect(back?.paidTransfers).toEqual(["p2>p1"]);
 	});
 
 	it("a crew-sized bill fits in a QR", async () => {

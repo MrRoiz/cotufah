@@ -58,7 +58,7 @@ export type Transfer = {
 	fromId: string;
 	toId: string;
 	amount: number;
-	/** Stable while the transfer is the same, so a "paid" mark can follow it. */
+	/** Who pays whom, so a "paid" mark can follow it (`transferKey`). */
 	key: string;
 };
 
@@ -647,11 +647,14 @@ export const getBudget = (
 	};
 };
 
+/**
+ * The pair alone: greedy settling never repeats one, and a mark freezes the
+ * split, so the amount is worked out live and a mark survives a rounding fix.
+ */
 export const transferKey = ({
 	fromId,
 	toId,
-	amount,
-}: Omit<Transfer, "key">): string => `${fromId}>${toId}:${amount}`;
+}: Pick<Transfer, "fromId" | "toId">): string => `${fromId}>${toId}`;
 
 /**
  * Greedy settling: the biggest debtor pays the biggest creditor until one of

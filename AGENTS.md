@@ -325,7 +325,8 @@ above its limit is trimmed and the rest is spread per head over the people witho
 included (with none, over the limited ones up to their limits; what still doesn't fit is
 missing, and a short bill has no transfers). Every part
 carries the reasons that moved it from the fair one (`getSplit`). Settling is
-greedy (biggest debtor pays biggest creditor). A paid mark is keyed by `from>to:amount`, and the
+greedy (biggest debtor pays biggest creditor). A paid mark is keyed by the pair `from>to` (the
+amount is worked out live; older `from>to:amount` marks drop the amount when read), and the
 first one freezes the split: every edit that would move money (expenses, people, companions,
 limits and extras) returns the bill unchanged until every mark is taken back (`isFrozen`);
 names can still change. The first mark and any unmark from a payer's card ask in a sheet

@@ -208,6 +208,31 @@
 	padding-right: max(env(safe-area-inset-right), 1.25rem);
 }
 
+/* A receipt's torn top and bottom: a zigzag cut out of the paper with a mask. */
+@utility receipt-edge {
+	--tooth: 12px;
+	mask:
+		conic-gradient(from 135deg at top, transparent, black 1deg 89deg, transparent 90deg)
+			top / var(--tooth) 51% repeat-x,
+		conic-gradient(from -45deg at bottom, transparent, black 1deg 89deg, transparent 90deg)
+			bottom / var(--tooth) 51% repeat-x;
+}
+
+/* Bars of uneven width in the text colour: decoration, never a real code. */
+@utility receipt-barcode {
+	background: repeating-linear-gradient(
+		90deg,
+		currentColor 0 2px,
+		transparent 2px 4px,
+		currentColor 4px 5px,
+		transparent 5px 7px,
+		currentColor 7px 10px,
+		transparent 10px 11px,
+		currentColor 11px 12px,
+		transparent 12px 15px
+	);
+}
+
 @utility tap {
 	-webkit-tap-highlight-color: transparent;
 	touch-action: manipulation;

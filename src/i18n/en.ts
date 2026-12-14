@@ -352,6 +352,8 @@ export const en = {
 		partAmong: "{amount} split {count} ways",
 		hasToPay: "Has to pay",
 		pending: "Pending",
+		receiptFor: "{name}'s receipt",
+		receiptThanks: "Thanks for the night out!",
 		getsBack: "Gets back",
 		gotBack: "Got back",
 		alreadyPaid: "Paid",

@@ -358,6 +358,8 @@ export const es: Messages = {
 		partAmong: "{amount} entre {count}",
 		hasToPay: "Tiene que poner",
 		pending: "Pendiente",
+		receiptFor: "Recibo de {name}",
+		receiptThanks: "¡Gracias por el parche!",
 		getsBack: "Le devuelven",
 		gotBack: "Ya le devolvieron",
 		alreadyPaid: "Ya pagó",

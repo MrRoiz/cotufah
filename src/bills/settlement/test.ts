@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { MAX_AMOUNT, MAX_EXPENSES, MAX_PEOPLE } from "@/bills/contract";
+import { billParticipants } from "@/bills/people";
 import {
 	type Balance,
 	balanceOf,
 	billTotal,
+	expenseTotal,
 	extraMax,
 	getBalances,
 	getBudget,
@@ -411,6 +413,19 @@ describe("getTransfers: 500 random bills", () => {
 		const totalShare = balances.reduce((sum, entry) => sum + entry.share, 0);
 		expect(totalShare).toBe(billTotal(bill));
 
+		// Leftover units never pile up: each fair part is within one of the exact one.
+		const exactShares = new Map<string, number>();
+		for (const expense of bill.expenses) {
+			const each = expenseTotal(expense) / expense.participantIds.length;
+			for (const personId of expense.participantIds) {
+				exactShares.set(personId, (exactShares.get(personId) ?? 0) + each);
+			}
+		}
+		for (const entry of balances) {
+			const exactShare = exactShares.get(entry.personId) ?? 0;
+			expect(Math.abs(entry.fairShare - exactShare)).toBeLessThan(1);
+		}
+
 		expectSettles(balances, transfers);
 	});
 });
@@ -562,6 +577,25 @@ describe("companions: someone pays for someone else", () => {
 			{ expenseId: "e2", amount: 10_000, participantIds: ["c1"] },
 		]);
 	});
+
+	it("a host and companion round as one group, so even groups stay even", () => {
+		// Each head owes 15.000,5, so each pair owes exactly 30.001.
+		const bill = testBill({
+			people: ["Oscar", "Cris"],
+			companions: { Oscar: ["Laura"], Cris: ["Dani"] },
+			expenses: [
+				{ name: "Arepas", paid: { Oscar: 40_001 } },
+				{ name: "Jugos", paid: { Cris: 20_001 } },
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: { Oscar: "30001 = 30001", Cris: "30001 = 30001" },
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+			"Cris → Oscar 10000",
+		]);
+	});
 });
 
 describe("getCovers: what a host puts in for companions", () => {
@@ -688,7 +722,9 @@ const randomCompanionNight = (seed: number) => {
 describe("companions: 300 random nights", () => {
 	const seeds = Array.from({ length: 300 }, (_, index) => index + 1);
 
-	it.each(seeds)("seed %i charges each host exactly their group", (seed) => {
+	it.each(
+		seeds,
+	)("seed %i charges each host their group's share, within a peso", (seed) => {
 		const { companions, withCompanions, asPeople } = randomCompanionNight(seed);
 		const separate = new Map(
 			getBalances(asPeople).map((entry, index) => [
@@ -696,22 +732,32 @@ describe("companions: 300 random nights", () => {
 				entry,
 			]),
 		);
+		const hostOf = new Map(
+			billParticipants(withCompanions).map((participant) => [
+				participant.id,
+				participant.hostId,
+			]),
+		);
+		const exactShares = new Map<string, number>();
+		for (const expense of withCompanions.expenses) {
+			const each = expenseTotal(expense) / expense.participantIds.length;
+			for (const participantId of expense.participantIds) {
+				const hostId = hostOf.get(participantId) ?? "";
+				exactShares.set(hostId, (exactShares.get(hostId) ?? 0) + each);
+			}
+		}
 
 		for (const [index, entry] of getBalances(withCompanions).entries()) {
 			const host = withCompanions.people[index]?.name ?? "";
-			const group = [host, ...(companions[host] ?? [])].map(
-				(name) => separate.get(name) ?? { paid: 0, share: 0, balance: 0 },
-			);
-			const sum = (
-				pick: (part: { share: number; balance: number }) => number,
-			) => group.reduce((total, part) => total + pick(part), 0);
-			const companionShare = group
-				.slice(1)
-				.reduce((total, part) => total + part.share, 0);
+			const groupPaid = [host, ...(companions[host] ?? [])]
+				.map((name) => separate.get(name)?.paid ?? 0)
+				.reduce((total, paid) => total + paid, 0);
+			const exactShare = exactShares.get(entry.personId) ?? 0;
 
-			expect(entry.share).toBe(sum((part) => part.share));
-			expect(entry.balance).toBe(sum((part) => part.balance));
-			expect(entry.coveredShare).toBe(companionShare);
+			expect(entry.paid).toBe(groupPaid);
+			// The group rounds as one: a host with companions is never off by more.
+			expect(Math.abs(entry.share - exactShare)).toBeLessThan(1);
+			expect(entry.balance).toBe(entry.paid - entry.share);
 		}
 
 		const sum = getBalances(withCompanions).reduce(
@@ -1099,12 +1145,12 @@ describe("limits and extras: nights from the design and mixed bills", () => {
 		expect(describeSplit(bill)).toEqual({
 			missing: 0,
 			people: {
-				Ana: "393243 = 198500 +40000 extraOwn -8890 extraOthers (Eli, Hugo) +163633 capOthers (Caro, Dani, Fer)",
-				Beto: "145169 = 73513 -10160 extraOthers (Ana, Eli, Hugo) +81816 capOthers (Caro, Dani, Fer)",
-				Caro: "90000 = 285681 -30478 extraOthers (Ana, Eli, Hugo) -165203 capOwn",
+				Ana: "393243 = 198498 +40000 extraOwn -8890 extraOthers (Eli, Hugo) +163635 capOthers (Caro, Dani, Fer)",
+				Beto: "145169 = 73512 -10160 extraOthers (Ana, Eli, Hugo) +81817 capOthers (Caro, Dani, Fer)",
+				Caro: "90000 = 285683 -30478 extraOthers (Ana, Eli, Hugo) -165205 capOwn",
 				Dani: "70000 = 103134 -10158 extraOthers (Ana, Eli, Hugo) -22976 capOwn",
 				Eli: "25000 = 0 +25000 extraOwn",
-				Fer: "60000 = 137584 -20314 extraOthers (Ana, Eli, Hugo) -57270 capOwn",
+				Fer: "60000 = 137585 -20314 extraOthers (Ana, Eli, Hugo) -57271 capOwn",
 				Hugo: "15000 = 0 +15000 extraOwn",
 			},
 		});
@@ -1224,9 +1270,9 @@ describe("limits and extras: nights from the design and mixed bills", () => {
 		expect(describeSplit(bill)).toEqual({
 			missing: 0,
 			people: {
-				Ana: "100000 = 249384 -149384 capOwn",
+				Ana: "100000 = 249383 -149383 capOwn",
 				Beto: "114692 = 50000 +64692 capOthers (Ana, Dani)",
-				Caro: "278765 = 149382 +129383 capOthers (Ana, Dani)",
+				Caro: "278765 = 149383 +129382 capOthers (Ana, Dani)",
 				Dani: "30000 = 74691 -44691 capOwn",
 			},
 		});
@@ -1424,16 +1470,41 @@ describe("limits and extras: nights from the design and mixed bills", () => {
 		expect(describeSplit(bill)).toEqual({
 			missing: 0,
 			people: {
-				Ana: "2126 = 2237 -111 extraOthers (Beto)",
+				Ana: "2125 = 2236 -111 extraOthers (Beto)",
 				Beto: "5749 = 4000 +333 extraOwn +1416 capOthers (Dani)",
-				Caro: "2832 = 2236 -111 extraOthers (Beto) +707 capOthers (Dani)",
-				Dani: "1 = 2235 -111 extraOthers (Beto) -2123 capOwn",
+				Caro: "2833 = 2236 -111 extraOthers (Beto) +708 capOthers (Dani)",
+				Dani: "1 = 2236 -111 extraOthers (Beto) -2124 capOwn",
 			},
 		});
 		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
 			"Beto → Caro 5042",
-			"Ana → Caro 2126",
+			"Ana → Caro 2125",
 			"Dani → Caro 1",
+		]);
+	});
+
+	it("a total that splits evenly stays even, even when each expense leaves pesos over", () => {
+		// 165.000 among three is 55.000 each; Random's limit leaves 115.000 for two.
+		const bill = testBill({
+			people: ["Oscar", "Cris", "Random"],
+			adjust: { Random: { cap: 50_000 } },
+			expenses: [
+				{ name: "Cerveza", paid: { Cris: 80_000 } },
+				{ name: "Carne", paid: { Oscar: 70_000 } },
+				{ name: "Taxi", paid: { Oscar: 15_000 } },
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Oscar: "57500 = 55000 +2500 capOthers (Random)",
+				Cris: "57500 = 55000 +2500 capOthers (Random)",
+				Random: "50000 = 55000 -5000 capOwn",
+			},
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+			"Random → Oscar 27500",
+			"Random → Cris 22500",
 		]);
 	});
 });

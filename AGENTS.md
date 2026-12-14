@@ -315,8 +315,10 @@ integers in the currency's smallest unit (whole pesos for COP, cents for USD); t
 fixed per bill from the locale it was made in. A person can bring **companions** (`Oscar` pays
 for `Laura`): names only, they join expenses like anyone else but never pay or appear in a
 transfer, and their share lands on the host's balance. People and companions together are
-capped at `MAX_PEOPLE`. Leftover units of a split go one each to the first participants in
-participant order (each person, then their companions), so balances always sum to zero. A person
+capped at `MAX_PEOPLE`. An expense's leftover units go one each to some of its participants,
+chosen across the whole bill so each person's fair part (with their companions) is within one
+unit of its exact share (a total that splits evenly comes out even), and balances always sum
+to zero. A person
 can also **put in more** (an extra on top) or **have a limit**. Extras come first, per head
 over the others, never below zero. Limits come last, so nobody ends below theirs: a part still
 above its limit is trimmed and the rest is spread per head over the people without one, givers

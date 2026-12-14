@@ -1,4 +1,9 @@
-import type { Adjust, Bill, Expense } from "@/bills/contract";
+import {
+	type Adjust,
+	type Bill,
+	type Expense,
+	MAX_PEOPLE,
+} from "@/bills/contract";
 import { billParticipants, type Participant } from "@/bills/people";
 
 /**
@@ -76,20 +81,13 @@ export const splitAmount = (amount: number, count: number): number[] => {
 	);
 };
 
-/**
- * One expense's split: each participant's part, in participant order. Pass
- * `everyone` (the bill's participants) when splitting many expenses of the same bill.
- */
+/** One expense on its own: each participant's part, in participant order. */
 const splitExpense = (
 	bill: Bill,
-	{
-		participantIds,
-		total,
-		everyone = billParticipants(bill),
-	}: { participantIds: string[]; total: number; everyone?: Participant[] },
+	{ participantIds, total }: { participantIds: string[]; total: number },
 ): { participant: Participant; amount: number }[] => {
 	const ids = new Set(participantIds);
-	const participants = everyone.filter((participant) =>
+	const participants = billParticipants(bill).filter((participant) =>
 		ids.has(participant.id),
 	);
 	const amounts = splitAmount(total, participants.length);
@@ -97,6 +95,167 @@ const splitExpense = (
 		participant,
 		amount: amounts[index] ?? 0,
 	}));
+};
+
+const greatestCommonDivisor = (a: number, b: number): number =>
+	b === 0 ? a : greatestCommonDivisor(b, a % b);
+
+/**
+ * A unit split among any number of participants the app allows is a whole
+ * number of these slices, so fractions of a peso compare exactly.
+ */
+const SLICES_PER_UNIT = Array.from(
+	{ length: MAX_PEOPLE },
+	(_, index) => index + 1,
+).reduce(
+	(product, count) => (product * count) / greatestCommonDivisor(product, count),
+);
+
+/** One expense split in equal parts, before its leftover units are placed. */
+type ExpenseSplit = {
+	expense: Expense;
+	participants: Participant[];
+	base: number;
+	leftover: number;
+	/** How many of each host's heads here are in, by host id. */
+	headsByHost: Map<string, number>;
+	/** How many leftover units each host's heads get here, by host id. */
+	unitsByHost: Map<string, number>;
+};
+
+/**
+ * Every expense's split, in expense order: equal parts, plus one leftover
+ * unit each for some heads (`placeLeftovers`), so the leftovers don't pile
+ * on whoever comes first and a bill whose total splits evenly comes out
+ * even. Within a host's group the units go in participant order.
+ */
+const splitExpenses = (
+	bill: Bill,
+	everyone: Participant[],
+): {
+	expense: Expense;
+	parts: { participant: Participant; amount: number }[];
+}[] => {
+	const splits = bill.expenses.map((expense): ExpenseSplit => {
+		const ids = new Set(expense.participantIds);
+		const participants = everyone.filter((participant) =>
+			ids.has(participant.id),
+		);
+		const total = expenseTotal(expense);
+		const base = Math.floor(total / participants.length);
+		const leftover = total - base * participants.length;
+
+		const headsByHost = new Map<string, number>();
+		for (const { hostId } of participants) {
+			headsByHost.set(hostId, (headsByHost.get(hostId) ?? 0) + 1);
+		}
+		return {
+			expense,
+			participants,
+			base,
+			leftover,
+			headsByHost,
+			unitsByHost: new Map(),
+		};
+	});
+
+	placeLeftovers(splits);
+
+	return splits.map(({ expense, participants, base, unitsByHost }) => {
+		const unitsLeft = new Map(unitsByHost);
+		const parts = participants.map((participant) => {
+			const units = unitsLeft.get(participant.hostId) ?? 0;
+			unitsLeft.set(participant.hostId, units - 1);
+			return { participant, amount: units > 0 ? base + 1 : base };
+		});
+		return { expense, parts };
+	});
+};
+
+/**
+ * Hands out every expense's leftover units, at most one per head per
+ * expense, so each host's group (the host and their companions, who settle
+ * as one) lands on the floor or the ceiling of its exact share. It is a
+ * bipartite flow (expenses' units to hosts): augmenting paths fill every
+ * host up to their floor first, then up to their ceiling, which only ever
+ * adds units. The exact fractional split meets both bounds, so a whole-unit
+ * one always exists.
+ */
+const placeLeftovers = (splits: ExpenseSplit[]) => {
+	const exactSlices = new Map<string, number>();
+	for (const { participants, leftover, headsByHost } of splits) {
+		const slicesPerHead = leftover * (SLICES_PER_UNIT / participants.length);
+		for (const [hostId, heads] of headsByHost) {
+			const slices = (exactSlices.get(hostId) ?? 0) + slicesPerHead * heads;
+			exactSlices.set(hostId, slices);
+		}
+	}
+	const floorOf = (hostId: string) =>
+		Math.floor((exactSlices.get(hostId) ?? 0) / SLICES_PER_UNIT);
+	const ceilingOf = (hostId: string) =>
+		Math.ceil((exactSlices.get(hostId) ?? 0) / SLICES_PER_UNIT);
+
+	const received = new Map<string, number>();
+	const receivedOf = (hostId: string) => received.get(hostId) ?? 0;
+	const unitsOf = (split: ExpenseSplit, hostId: string) =>
+		split.unitsByHost.get(hostId) ?? 0;
+	const addUnits = (split: ExpenseSplit, hostId: string, units: number) => {
+		split.unitsByHost.set(hostId, unitsOf(split, hostId) + units);
+	};
+	const placedOf = (split: ExpenseSplit) =>
+		[...split.unitsByHost.values()].reduce((sum, units) => sum + units, 0);
+
+	/** Places one more unit of `split`, moving units between expenses if it must. */
+	const placeOne = (
+		split: ExpenseSplit,
+		room: (hostId: string) => number,
+		visited: Set<ExpenseSplit>,
+	): boolean => {
+		visited.add(split);
+		const free = [...split.headsByHost]
+			.filter(([hostId, heads]) => unitsOf(split, hostId) < heads)
+			.map(([hostId]) => hostId);
+
+		const withRoom = free.find((hostId) => receivedOf(hostId) < room(hostId));
+		if (withRoom !== undefined) {
+			addUnits(split, withRoom, 1);
+			received.set(withRoom, receivedOf(withRoom) + 1);
+			return true;
+		}
+
+		// Every host free here is full: one of them hands back a unit from
+		// another expense, if that expense can place it with someone else.
+		for (const hostId of free) {
+			for (const other of splits) {
+				const canSwap = !visited.has(other) && unitsOf(other, hostId) > 0;
+				if (canSwap && placeOne(other, room, visited)) {
+					addUnits(other, hostId, -1);
+					addUnits(split, hostId, 1);
+					return true;
+				}
+			}
+		}
+		return false;
+	};
+
+	const fillUpTo = (room: (hostId: string) => number) => {
+		for (const split of splits) {
+			let isPlaced = true;
+			while (isPlaced && placedOf(split) < split.leftover) {
+				isPlaced = placeOne(split, room, new Set());
+			}
+		}
+	};
+
+	fillUpTo(floorOf);
+	fillUpTo(ceilingOf);
+
+	const unplaced = splits.find((split) => placedOf(split) < split.leftover);
+	if (unplaced) {
+		throw new Error(
+			`placeLeftovers: expense ${unplaced.expense.id} kept ${unplaced.leftover - placedOf(unplaced)} leftover units`,
+		);
+	}
 };
 
 /** A host who pays for companions in one expense, and what they put in. */
@@ -208,8 +367,10 @@ type Entry = Omit<Balance, "balance" | "reasons"> & {
 
 /**
  * Who owes what, in three steps that every phone runs the same way:
- * 1. Each expense is split among its own participants; a companion's part
- *    lands on their host (companions never pay and never get paid).
+ * 1. Each expense is split among its own participants, its leftover units
+ *    placed across the whole bill so each host's group lands within one
+ *    unit of its exact share (`placeLeftovers`); a companion's part lands on
+ *    their host (companions never pay and never get paid).
  * 2. Extras, in people order: added to the giver's part and taken off the
  *    others', per head, never below zero, at most what the others owe.
  * 3. Limits, last so nobody ends below theirs: a part still above its limit
@@ -242,7 +403,7 @@ export const getSplit = (bill: Bill): Split => {
 	const everyone = billParticipants(bill);
 	const joined = new Set<string>();
 
-	for (const expense of bill.expenses) {
+	for (const { expense, parts } of splitExpenses(bill, everyone)) {
 		for (const payment of expense.payments) {
 			const payer = entries.get(payment.personId);
 			if (payer) {
@@ -250,11 +411,6 @@ export const getSplit = (bill: Bill): Split => {
 			}
 		}
 
-		const parts = splitExpense(bill, {
-			participantIds: expense.participantIds,
-			total: expenseTotal(expense),
-			everyone,
-		});
 		for (const { participant, amount } of parts) {
 			const host = entries.get(participant.hostId);
 			if (!host) {

@@ -1382,6 +1382,34 @@ describe("extraMax: the most someone can put in", () => {
 		expect(extraMax(bill, "p1")).toBe(othersOwe + 1);
 	});
 
+	it("stops short of shrinking someone else's extra", () => {
+		// Ana is in no expense, so past this point Beto's extra has nowhere to go.
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro"],
+			adjust: { Beto: { extra: 20_000 } },
+			expenses: [
+				{ name: "Pizza", paid: { Caro: 60_000 }, among: ["Beto", "Caro"] },
+			],
+		});
+		const betoPlaced = (amount: number) => {
+			const withAna = testBill({
+				people: ["Ana", "Beto", "Caro"],
+				adjust: { Ana: { extra: amount }, Beto: { extra: 20_000 } },
+				expenses: [
+					{ name: "Pizza", paid: { Caro: 60_000 }, among: ["Beto", "Caro"] },
+				],
+			});
+			const beto = getBalances(withAna).find(
+				(entry) => entry.personId === "p2",
+			);
+			return beto?.reasons.find((reason) => reason.kind === "extraOwn")?.amount;
+		};
+		const max = extraMax(bill, "p1");
+		expect(max).toBeGreaterThan(0);
+		expect(betoPlaced(max)).toBe(20_000);
+		expect(betoPlaced(max + 1)).toBeLessThan(20_000);
+	});
+
 	it("is nothing while the others' limits don't add up", () => {
 		const bill = testBill({
 			people: ["Ana", "Beto", "Eli"],

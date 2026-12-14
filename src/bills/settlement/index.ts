@@ -350,23 +350,70 @@ export const getBalances = (bill: Bill): Balance[] => getSplit(bill).balances;
 
 /**
  * The most a person can put in on top: everything the others would owe
- * after the limits. Nothing while the limits don't add up. Works it out by
- * offering the whole bill as their extra and keeping what fits.
+ * after the limits, short of shrinking anyone else's extra. Nothing while the
+ * limits don't add up. Works it out by offering the whole bill as their extra
+ * and keeping what fits.
  */
 export const extraMax = (bill: Bill, personId: string): number => {
-	const probe: Bill = {
-		...bill,
-		people: bill.people.map((person) =>
-			person.id === personId
-				? { ...person, adjust: { mode: "extra", amount: billTotal(bill) } }
-				: person,
-		),
+	const withAmount = (amount: number) =>
+		placedExtras(withExtra({ bill, personId, amount }));
+	const fits = withAmount(billTotal(bill)).get(personId) ?? 0;
+	const others = withAmount(0);
+	const keepsOtherExtras = (amount: number) => {
+		const placed = withAmount(amount);
+		return [...others].every(
+			([giverId, amountBefore]) => (placed.get(giverId) ?? 0) >= amountBefore,
+		);
 	};
-	const entry = getSplit(probe).balances.find(
-		(balance) => balance.personId === personId,
-	);
-	const own = entry?.reasons.find((reason) => reason.kind === "extraOwn");
-	return own?.amount ?? 0;
+	if (keepsOtherExtras(fits)) {
+		return fits;
+	}
+
+	// Others' extras only shrink as this one grows: find where they start to.
+	let kept = 0;
+	let shrunk = fits;
+	while (shrunk - kept > 1) {
+		const middle = Math.floor((kept + shrunk) / 2);
+		if (keepsOtherExtras(middle)) {
+			kept = middle;
+		} else {
+			shrunk = middle;
+		}
+	}
+	return kept;
+};
+
+/** The bill with `personId` putting `amount` on top, or their fair part at zero. */
+const withExtra = ({
+	bill,
+	personId,
+	amount,
+}: {
+	bill: Bill;
+	personId: string;
+	amount: number;
+}): Bill => ({
+	...bill,
+	people: bill.people.map((person) => {
+		if (person.id !== personId) {
+			return person;
+		}
+		const { adjust: _previous, ...rest } = person;
+		return amount > 0 ? { ...rest, adjust: { mode: "extra", amount } } : rest;
+	}),
+});
+
+/** What each giver's extra actually moves, by person id. */
+const placedExtras = (bill: Bill): Map<string, number> => {
+	const placed = new Map<string, number>();
+	for (const balance of getSplit(bill).balances) {
+		for (const reason of balance.reasons) {
+			if (reason.kind === "extraOwn") {
+				placed.set(balance.personId, reason.amount);
+			}
+		}
+	}
+	return placed;
 };
 
 /**

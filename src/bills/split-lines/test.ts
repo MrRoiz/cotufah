@@ -138,13 +138,13 @@ describe("shareRows: someone's part of every expense", () => {
 		return balance ? shareRows({ bill: of, balance, lang }) : [];
 	};
 
-	it("says how many shared it when the part is only theirs", () => {
+	it("says what it cost and how many shared it", () => {
 		expect(rows("p1", "es")).toEqual([
 			{
 				expenseId: "e1",
 				name: "Cena",
 				isIn: true,
-				detail: "entre 4",
+				detail: `${pesos(120_000)} entre 4`,
 				each: 30_000,
 				heads: 1,
 				amount: 30_000,
@@ -153,15 +153,15 @@ describe("shareRows: someone's part of every expense", () => {
 				expenseId: "e2",
 				name: "Taxi",
 				isIn: true,
-				detail: "entre 2",
+				detail: `${pesos(20_000)} entre 2`,
 				each: 10_000,
 				heads: 1,
 				amount: 10_000,
 			},
 		]);
 		expect(rows("p1", "en").map((row) => row.isIn && row.detail)).toEqual([
-			"split 4 ways",
-			"split 2 ways",
+			`${billMoney(bill, "en")(120_000)} split 4 ways`,
+			`${billMoney(bill, "en")(20_000)} split 2 ways`,
 		]);
 	});
 
@@ -171,7 +171,7 @@ describe("shareRows: someone's part of every expense", () => {
 				expenseId: "e1",
 				name: "Cena",
 				isIn: true,
-				detail: "Oscar y Laura, entre 4",
+				detail: `${pesos(120_000)} entre 4`,
 				each: 30_000,
 				heads: 2,
 				amount: 60_000,
@@ -180,7 +180,7 @@ describe("shareRows: someone's part of every expense", () => {
 				expenseId: "e2",
 				name: "Taxi",
 				isIn: true,
-				detail: "Laura, entre 2",
+				detail: `${pesos(20_000)} entre 2`,
 				each: 10_000,
 				heads: 1,
 				amount: 10_000,
@@ -194,16 +194,6 @@ describe("shareRows: someone's part of every expense", () => {
 			name: "Taxi",
 			isIn: false,
 		});
-	});
-
-	it("shortens a big group to two names and a count", () => {
-		const crowd = testBill({
-			people: ["Ana", "Oscar"],
-			companions: { Oscar: ["Laura", "Mariana", "Fernanda", "Juancho"] },
-			expenses: [{ name: "Restaurante", paid: { Ana: 60_000 } }],
-		});
-		const [row] = rows("p2", "es", crowd);
-		expect(row?.isIn && row.detail).toBe("Oscar, Laura y 3 más, entre 6");
 	});
 });
 

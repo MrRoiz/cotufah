@@ -1,7 +1,12 @@
 import { billMoney } from "@/bills/bill-money";
 import type { Adjust, Bill } from "@/bills/contract";
-import { billParticipants, findPerson } from "@/bills/people";
-import type { Balance, Reason, Transfer } from "@/bills/settlement";
+import { findPerson } from "@/bills/people";
+import {
+	type Balance,
+	expenseTotal,
+	type Reason,
+	type Transfer,
+} from "@/bills/settlement";
 import type { Locale } from "@/config/app";
 import { formatList, getMessages, interpolate, plural } from "@/i18n";
 
@@ -117,7 +122,7 @@ export const reasonText = ({
 export type ShareRow = { expenseId: string; name: string } & (
 	| {
 			isIn: true;
-			/** "entre 4", or for a host "Oscar, Laura y 2 más, entre 7". */
+			/** What the expense cost and how many split it: "$120.000 entre 4". */
 			detail: string;
 			/** What each of their heads pays. */
 			each: number;
@@ -131,32 +136,26 @@ export type ShareRow = { expenseId: string; name: string } & (
 /** Every expense of the bill, with someone's part of it, in expense order. */
 export const shareRows = ({
 	bill,
-	balance: { personId, parts },
+	balance: { parts },
 	lang,
 }: {
 	bill: Bill;
-	balance: Pick<Balance, "personId" | "parts">;
+	balance: Pick<Balance, "parts">;
 	lang: Locale;
 }): ShareRow[] => {
 	const messages = getMessages(lang);
-	const everyone = billParticipants(bill);
-	return bill.expenses.map(({ id, name, participantIds }): ShareRow => {
+	const money = billMoney(bill, lang);
+	return bill.expenses.map((expense): ShareRow => {
+		const { id, name, participantIds } = expense;
 		const part = parts.find(({ expenseId }) => expenseId === id);
 		if (!part) {
 			return { expenseId: id, name, isIn: false };
 		}
-		const count = participantIds.length;
-		const isOnlyThem =
-			part.participantIds.length === 1 && part.participantIds[0] === personId;
-		const names = everyone
-			.filter((participant) => part.participantIds.includes(participant.id))
-			.map((participant) => participant.name);
-		const detail = isOnlyThem
-			? interpolate(messages.bills.partAmong, { count })
-			: interpolate(messages.bills.partWith, {
-					names: shortList({ names, lang }),
-					count,
-				});
+
+		const detail = interpolate(messages.bills.partAmong, {
+			amount: money(expenseTotal(expense)),
+			count: participantIds.length,
+		});
 		return {
 			expenseId: id,
 			name,

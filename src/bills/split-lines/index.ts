@@ -2,6 +2,7 @@ import { billMoney } from "@/bills/bill-money";
 import type { Adjust, Bill } from "@/bills/contract";
 import { findPerson } from "@/bills/people";
 import {
+	averageShare,
 	type Balance,
 	expenseTotal,
 	type Reason,
@@ -124,8 +125,10 @@ export type ShareRow = { expenseId: string; name: string } & (
 			isIn: true;
 			/** What the expense cost and how many split it: "$120.000 entre 4". */
 			detail: string;
-			/** What each of their heads pays. */
+			/** What each head of the expense pays, or the average when it doesn't split evenly. */
 			each: number;
+			/** Whether `each` is exact, or an average the screen marks with "≈". */
+			isEachExact: boolean;
 			/** How many heads of theirs: them and their companions in it. */
 			heads: number;
 			amount: number;
@@ -152,17 +155,19 @@ export const shareRows = ({
 			return { expenseId: id, name, isIn: false };
 		}
 
+		const total = expenseTotal(expense);
 		const detail = interpolate(messages.bills.partAmong, {
-			amount: money(expenseTotal(expense)),
+			amount: money(total),
 			count: participantIds.length,
 		});
+		const average = averageShare(total, participantIds.length);
 		return {
 			expenseId: id,
 			name,
 			isIn: true,
 			detail,
-			// Leftover units make heads differ by one at most, so the rounded mean is each one's part.
-			each: Math.round(part.amount / part.participantIds.length),
+			each: average.amount,
+			isEachExact: average.isExact,
 			heads: part.participantIds.length,
 			amount: part.amount,
 		};

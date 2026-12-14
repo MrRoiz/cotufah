@@ -81,6 +81,19 @@ export const splitAmount = (amount: number, count: number): number[] => {
 	);
 };
 
+/**
+ * What a head pays of an expense, as one number: exact when it splits evenly,
+ * otherwise the average (parts differ by one, and the whole bill decides who
+ * pays the extra unit), which the screens mark with "≈".
+ */
+export const averageShare = (
+	total: number,
+	count: number,
+): { amount: number; isExact: boolean } => ({
+	amount: Math.round(total / count),
+	isExact: total % count === 0,
+});
+
 /** One expense on its own: each participant's part, in participant order. */
 const splitExpense = (
 	bill: Bill,

@@ -345,6 +345,7 @@ export const en = {
 		paidNothing: "Didn't pay for any expense",
 		columnExpense: "Expense",
 		columnEach: "Each",
+		approxAmount: "≈ {amount}",
 		eachTimes: "{each} ×{count}",
 		columnTotal: "Total",
 		notInExpense: "Wasn't in it",

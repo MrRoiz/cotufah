@@ -21,6 +21,22 @@ export const ShareTable = ({
 }) => {
 	const messages = getMessages(lang);
 	const money = billMoney(bill, lang);
+	const eachText = ({
+		each,
+		isEachExact,
+		heads,
+	}: {
+		each: number;
+		isEachExact: boolean;
+		heads: number;
+	}) => {
+		const amount = isEachExact
+			? money(each)
+			: interpolate(messages.bills.approxAmount, { amount: money(each) });
+		return heads > 1
+			? interpolate(messages.bills.eachTimes, { each: amount, count: heads })
+			: amount;
+	};
 
 	return (
 		<table className="w-full border-collapse border-border border-b text-right text-sm tabular-nums">
@@ -51,12 +67,7 @@ export const ShareTable = ({
 						{row.isIn ? (
 							<>
 								<td className="whitespace-nowrap py-2 pl-2 text-muted-foreground">
-									{row.heads > 1
-										? interpolate(messages.bills.eachTimes, {
-												each: money(row.each),
-												count: row.heads,
-											})
-										: money(row.each)}
+									{eachText(row)}
 								</td>
 								<td className="py-2 pl-2 font-semibold">{money(row.amount)}</td>
 							</>

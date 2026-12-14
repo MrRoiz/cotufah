@@ -351,6 +351,7 @@ export const es: Messages = {
 		paidNothing: "No pagó ningún gasto",
 		columnExpense: "Gasto",
 		columnEach: "C/u",
+		approxAmount: "≈ {amount}",
 		eachTimes: "{each} ×{count}",
 		columnTotal: "Total",
 		notInExpense: "No entró",

@@ -146,6 +146,7 @@ describe("shareRows: someone's part of every expense", () => {
 				isIn: true,
 				detail: `${pesos(120_000)} entre 4`,
 				each: 30_000,
+				isEachExact: true,
 				heads: 1,
 				amount: 30_000,
 			},
@@ -155,6 +156,7 @@ describe("shareRows: someone's part of every expense", () => {
 				isIn: true,
 				detail: `${pesos(20_000)} entre 2`,
 				each: 10_000,
+				isEachExact: true,
 				heads: 1,
 				amount: 10_000,
 			},
@@ -173,6 +175,7 @@ describe("shareRows: someone's part of every expense", () => {
 				isIn: true,
 				detail: `${pesos(120_000)} entre 4`,
 				each: 30_000,
+				isEachExact: true,
 				heads: 2,
 				amount: 60_000,
 			},
@@ -182,10 +185,25 @@ describe("shareRows: someone's part of every expense", () => {
 				isIn: true,
 				detail: `${pesos(20_000)} entre 2`,
 				each: 10_000,
+				isEachExact: true,
 				heads: 1,
 				amount: 10_000,
 			},
 		]);
+	});
+
+	it("marks the each column as an average when the expense doesn't split evenly", () => {
+		const pizza = testBill({
+			people: ["Ana", "Beto", "Caro"],
+			expenses: [{ name: "Pizza", paid: { Ana: 100_000 } }],
+		});
+		const amounts = getBalances(pizza).map((balance) => {
+			const [row] = shareRows({ bill: pizza, balance, lang: "es" });
+			expect(row).toMatchObject({ each: 33_333, isEachExact: false });
+			return row?.isIn ? row.amount : 0;
+		});
+		// The average is the same line for everyone; their own amount is exact.
+		expect([...amounts].sort()).toEqual([33_333, 33_333, 33_334]);
 	});
 
 	it("keeps the expenses they weren't in", () => {

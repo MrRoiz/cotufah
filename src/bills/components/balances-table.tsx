@@ -85,20 +85,23 @@ export const BalancesTable = ({
 									{canAdjust && isOpen ? (
 										<tr>
 											<td className="pb-3 text-left" colSpan={4}>
-												<AdjustRow
-													bill={bill}
-													lang={lang}
-													onSave={(next, savedLine) => {
-														// A failed write shows its error and keeps the row open.
-														if (onChange(next)) {
-															setOpenId(null);
-															toast.success(messages.bills.adjustSaved, {
-																description: savedLine,
-															});
-														}
-													}}
-													person={person}
-												/>
+												{/* Zero width, full cell: the panel's text, which changes with each tab, never resizes the columns. */}
+												<div className="w-0 min-w-full">
+													<AdjustRow
+														bill={bill}
+														lang={lang}
+														onSave={(next, savedLine) => {
+															// A failed write shows its error and keeps the row open.
+															if (onChange(next)) {
+																setOpenId(null);
+																toast.success(messages.bills.adjustSaved, {
+																	description: savedLine,
+																});
+															}
+														}}
+														person={person}
+													/>
+												</div>
 											</td>
 										</tr>
 									) : null}

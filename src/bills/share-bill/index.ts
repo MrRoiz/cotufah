@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { keepCurrentMarks } from "@/bills/bill-edits";
 import { type Bill, billSchema } from "@/bills/contract";
 import { base64UrlToBytes, bytesToBase64Url } from "@/lib/base64url";
 import { deflateText, inflateText } from "@/lib/deflate";
@@ -15,15 +16,17 @@ const shareSchema = z.object({
 	n: z.string(),
 	c: z.string(),
 	t: z.number(),
-	/** `[id, name]`, plus `[[id, name]…]` of companions when there are any. */
+	/**
+	 * `[id, name]`, plus `[[id, name]…]` of companions when there are any, plus
+	 * `["x" | "c", amount]` when they put more ("x") or have a limit ("c").
+	 * Links made before companions or limits keep opening.
+	 */
 	p: z.array(
-		z.union([
-			z.tuple([z.string(), z.string()]),
-			z.tuple([
-				z.string(),
-				z.string(),
-				z.array(z.tuple([z.string(), z.string()])),
-			]),
+		z.tuple([
+			z.string(),
+			z.string(),
+			z.array(z.tuple([z.string(), z.string()])).optional(),
+			z.tuple([z.enum(["x", "c"]), z.number()]).optional(),
 		]),
 	),
 	e: z.array(
@@ -38,6 +41,9 @@ const shareSchema = z.object({
 	s: z.number().optional(),
 });
 
+const modeToShare = { extra: "x", cap: "c" } as const;
+const modeFromShare = { x: "extra", c: "cap" } as const;
+
 type SharePayload = z.infer<typeof shareSchema>;
 
 /** The whole bill travels in the link: no server ever sees it. */
@@ -48,18 +54,16 @@ export const encodeBill = async (bill: Bill): Promise<string> => {
 		n: bill.name,
 		c: bill.currency,
 		t: bill.createdAt,
-		p: bill.people.map((person) =>
-			person.companions.length > 0
-				? [
-						person.id,
-						person.name,
-						person.companions.map((companion) => [
-							companion.id,
-							companion.name,
-						]),
-					]
-				: [person.id, person.name],
-		),
+		p: bill.people.map(({ id, name, companions, adjust }) => {
+			const pairs = companions.map((companion): [string, string] => [
+				companion.id,
+				companion.name,
+			]);
+			if (adjust) {
+				return [id, name, pairs, [modeToShare[adjust.mode], adjust.amount]];
+			}
+			return pairs.length > 0 ? [id, name, pairs] : [id, name];
+		}),
 		e: bill.expenses.map((expense) => [
 			expense.id,
 			expense.name,
@@ -87,13 +91,16 @@ export const decodeBill = async (payload: string): Promise<Bill | null> => {
 			name: shared.data.n,
 			currency: shared.data.c,
 			createdAt: shared.data.t,
-			people: shared.data.p.map(([id, name, companions = []]) => ({
+			people: shared.data.p.map(([id, name, companions = [], adjust]) => ({
 				id,
 				name,
 				companions: companions.map(([companionId, companionName]) => ({
 					id: companionId,
 					name: companionName,
 				})),
+				...(adjust
+					? { adjust: { mode: modeFromShare[adjust[0]], amount: adjust[1] } }
+					: {}),
 			})),
 			expenses: shared.data.e.map(([id, name, payments, participantIds]) => ({
 				id,
@@ -104,7 +111,7 @@ export const decodeBill = async (payload: string): Promise<Bill | null> => {
 			paidTransfers: shared.data.k,
 			settledAt: shared.data.s,
 		});
-		return bill.success ? bill.data : null;
+		return bill.success ? keepCurrentMarks(bill.data) : null;
 	} catch {
 		return null;
 	}

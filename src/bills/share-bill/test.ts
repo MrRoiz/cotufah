@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { MAX_PEOPLE } from "@/bills/contract";
+import { MAX_AMOUNT, MAX_PEOPLE } from "@/bills/contract";
+import { getTransfers } from "@/bills/settlement";
 import { decodeBill, encodeBill } from "@/bills/share-bill";
 import { payEveryTransfer, testBill } from "@/bills/test-bill";
 import { bytesToBase64Url } from "@/lib/base64url";
@@ -55,6 +56,25 @@ describe("share links", () => {
 		expect(await decodeBill(await encodeBill(bill))).toEqual(bill);
 	});
 
+	it("limits and extras travel with their person", async () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro", "Oscar"],
+			companions: { Oscar: ["Laura"] },
+			adjust: { Caro: { cap: 60_000 }, Oscar: { extra: 30_000 } },
+			expenses: [{ name: "Cena", paid: { Ana: 300_000 } }],
+		});
+		const back = await decodeBill(await encodeBill(bill));
+		expect(back).toEqual(bill);
+		expect(back?.people[2]?.adjust).toEqual({ mode: "cap", amount: 60_000 });
+	});
+
+	it("a link made before limits and extras existed still opens", async () => {
+		const back = await decodeBill(await handMadeLink(validPayload));
+		expect(back?.people.every((person) => person.adjust === undefined)).toBe(
+			true,
+		);
+	});
+
 	it("a link made before companions existed still opens", async () => {
 		const bill = await decodeBill(await handMadeLink(validPayload));
 		expect(bill?.people.map((person) => person.companions)).toEqual([[], []]);
@@ -66,6 +86,38 @@ describe("share links", () => {
 
 		expect(decoded?.settledAt).toBe(settled.settledAt);
 		expect(decoded?.paidTransfers).toEqual(settled.paidTransfers);
+	});
+
+	it("drops marks for transfers the bill doesn't have", async () => {
+		const back = await decodeBill(
+			await handMadeLink({ ...validPayload, k: ["p2>p1:1"], s: 1 }),
+		);
+		expect(back?.paidTransfers).toEqual([]);
+		expect(back?.settledAt).toBeUndefined();
+	});
+
+	it("isn't settled while a payment is still pending", async () => {
+		const bill = night();
+		const [first, second] = getTransfers(bill);
+		expect(second).toBeDefined();
+		const partly = {
+			...bill,
+			paidTransfers: [first?.key ?? ""],
+			settledAt: 1,
+		};
+		const back = await decodeBill(await encodeBill(partly));
+		expect(back?.paidTransfers).toEqual([first?.key]);
+		expect(back?.settledAt).toBeUndefined();
+	});
+
+	it("keeps the marks that still match, once each", async () => {
+		const back = await decodeBill(
+			await handMadeLink({
+				...validPayload,
+				k: ["p2>p1:20000", "p2>p1:20000", "p2>p1:1"],
+			}),
+		);
+		expect(back?.paidTransfers).toEqual(["p2>p1:20000"]);
 	});
 
 	it("a crew-sized bill fits in a QR", async () => {
@@ -127,6 +179,51 @@ describe("share links", () => {
 			},
 		],
 		["another version", { v: 2 }],
+		[
+			"an unknown way to adjust",
+			{
+				p: [
+					["p1", "Ana", [], ["z", 10_000]],
+					["p2", "Beto"],
+				],
+			},
+		],
+		[
+			"a negative extra",
+			{
+				p: [
+					["p1", "Ana", [], ["x", -1]],
+					["p2", "Beto"],
+				],
+			},
+		],
+		[
+			"a zero limit",
+			{
+				p: [
+					["p1", "Ana", [], ["c", 0]],
+					["p2", "Beto"],
+				],
+			},
+		],
+		[
+			"a fractional limit",
+			{
+				p: [
+					["p1", "Ana", [], ["c", 0.5]],
+					["p2", "Beto"],
+				],
+			},
+		],
+		[
+			"a limit above the maximum",
+			{
+				p: [
+					["p1", "Ana", [], ["c", MAX_AMOUNT + 1]],
+					["p2", "Beto"],
+				],
+			},
+		],
 		[
 			"a companion who paid",
 			{

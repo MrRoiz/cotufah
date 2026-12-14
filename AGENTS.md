@@ -68,7 +68,7 @@ handing work off.
 | `bills/settlement/` | splits and leftovers, balances, greedy transfers, companions and covers, limits and extras (expected numbers from a separate reference implementation), random-bill invariants |
 | `bills/bill-edits/` | paid marks, settling, undo, reopen, the freeze once a payment is marked, limits and extras, ids, companions |
 | `bills/money/` | reading typed amounts (COP and USD), formatting, round trips |
-| `bills/share-bill/` | share-link round trips, QR size, rejecting broken or hostile links |
+| `bills/share-bill/` | share-link round trips (limits and extras too), old links, QR size, rejecting broken or hostile links, dropping paid marks that match no transfer |
 
 ## Non-negotiables
 

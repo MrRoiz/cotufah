@@ -7,7 +7,11 @@ import {
 	type Person,
 } from "@/bills/contract";
 import { billParticipants } from "@/bills/people";
-import { getPendingTransfers, getTransfers } from "@/bills/settlement";
+import {
+	getPendingTransfers,
+	getTransfers,
+	type Transfer,
+} from "@/bills/settlement";
 
 /**
  * The rules for changing a bill, as pure functions: each takes a bill and
@@ -211,11 +215,32 @@ export const togglePaid = ({
 		: [...bill.paidTransfers, key];
 	const next = { ...bill, paidTransfers };
 
-	const transfers = getTransfers(next);
-	const isEveryonePaid =
-		transfers.length > 0 && getPendingTransfers(next, transfers).length === 0;
+	return { ...next, settledAt: isEveryonePaid(next) ? now : undefined };
+};
 
-	return { ...next, settledAt: isEveryonePaid ? now : undefined };
+const isEveryonePaid = (
+	bill: Bill,
+	transfers: Transfer[] = getTransfers(bill),
+): boolean =>
+	transfers.length > 0 && getPendingTransfers(bill, transfers).length === 0;
+
+/**
+ * Only the marks of transfers the bill still has, each once, and "settled"
+ * only while every transfer is marked. For a bill that comes from elsewhere:
+ * a mark for a transfer it doesn't have would freeze the split with nothing
+ * on screen to unmark.
+ */
+export const keepCurrentMarks = (bill: Bill): Bill => {
+	const transfers = getTransfers(bill);
+	const keys = new Set(transfers.map((transfer) => transfer.key));
+	const paidTransfers = [...new Set(bill.paidTransfers)].filter((key) =>
+		keys.has(key),
+	);
+	const next = { ...bill, paidTransfers };
+	return {
+		...next,
+		settledAt: isEveryonePaid(next, transfers) ? bill.settledAt : undefined,
+	};
 };
 
 /**

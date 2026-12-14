@@ -1082,6 +1082,34 @@ describe("limits and extras: nights from the design and mixed bills", () => {
 		]);
 	});
 
+	it("an extra with nothing left to take still says so", () => {
+		// Ana is in no expense, so Beto's extra can't come off her part.
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro"],
+			adjust: { Ana: { extra: 60_000 }, Beto: { extra: 20_000 } },
+			expenses: [
+				{ name: "Pizza", paid: { Caro: 60_000 }, among: ["Beto", "Caro"] },
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "60000 = 0 +60000 extraOwn",
+				Beto: "0 = 30000 +0 extraOwn -30000 extraOthers (Ana)",
+				Caro: "0 = 30000 -30000 extraOthers (Ana)",
+			},
+		});
+		const betoId = bill.people.find((person) => person.name === "Beto")?.id;
+		const beto = getSplit(bill).balances.find(
+			(entry) => entry.personId === betoId,
+		);
+		expect(beto?.reasons[0]).toEqual({
+			kind: "extraOwn",
+			amount: 0,
+			isPartial: true,
+		});
+	});
+
 	it("two extras in a row: the second sees what the first left", () => {
 		const bill = testBill({
 			people: ["Ana", "Beto", "Caro", "Dani"],

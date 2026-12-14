@@ -9,7 +9,7 @@ import { billParticipants, type Participant } from "@/bills/people";
 type Reason =
 	/** Their limit trimmed their part (negative). */
 	| { kind: "capOwn"; amount: number; limit: number }
-	/** What they put in on top (positive). `isPartial` when the others owed less. */
+	/** What they put in on top (zero or more). `isPartial` when the others owed less. */
 	| { kind: "extraOwn"; amount: number; isPartial: boolean }
 	/** Their part of what others' limits left uncovered (positive). */
 	| { kind: "capOthers"; amount: number; personIds: string[] }
@@ -321,7 +321,8 @@ export const getSplit = (bill: Bill): Split => {
 					limit: adjust?.amount ?? 0,
 				});
 			}
-			if (extra && extra.amount > 0) {
+			// Even at zero: their chip shows the extra, so their card says why it didn't count.
+			if (extra) {
 				reasons.push({ kind: "extraOwn", ...extra });
 			}
 			if (covered > 0) {

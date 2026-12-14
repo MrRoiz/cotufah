@@ -1,13 +1,13 @@
 import { useId } from "react";
 
 import { billMoney } from "@/bills/bill-money";
+import { AmountInput } from "@/bills/components/amount-input";
 import { BudgetCounter } from "@/bills/components/budget-counter";
 import type { Bill, Person } from "@/bills/contract";
 import type { AdjustDraft } from "@/bills/hooks/use-adjust-draft";
-import { amountInputMode, currencySymbol } from "@/bills/money";
+import { currencySymbol } from "@/bills/money";
 import type { Locale } from "@/config/app";
 import { formatList, getMessages, interpolate } from "@/i18n";
-import { Input } from "@/ui/input";
 
 /**
  * The amount for "Pone más" or "Tiene límite": the field, a line on what it
@@ -55,7 +55,7 @@ export const AdjustAmount = ({
 				>
 					{currencySymbol({ currency: bill.currency, locale: lang })}
 				</span>
-				<Input
+				<AmountInput
 					aria-describedby={`${id}-hint`}
 					aria-invalid={isOverMax}
 					aria-label={interpolate(
@@ -65,8 +65,9 @@ export const AdjustAmount = ({
 					autoComplete="off"
 					id={`${id}-amount`}
 					className="h-12 flex-1 border-0 bg-transparent px-0 font-extrabold text-2xl focus-visible:ring-0 aria-invalid:ring-0 md:text-2xl dark:bg-transparent"
-					inputMode={amountInputMode(bill.currency)}
-					onChange={(event) => draft.setAmountText(event.target.value)}
+					currency={bill.currency}
+					lang={lang}
+					onValueChange={draft.setAmountText}
 					placeholder="0"
 					value={draft.amountText}
 				/>

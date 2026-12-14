@@ -88,17 +88,105 @@ export const formatAmountInput = ({
 	amount: number;
 	currency: Currency;
 	locale: Locale;
-}): string => {
-	const digits = fractionDigits[currency];
-	const formatter = cachedFormatter(
+}): string =>
+	inputFormatter(currency, locale).format(amount / minorPerUnit(currency));
+
+const inputFormatter = (currency: Currency, locale: Locale) =>
+	cachedFormatter(
 		`input:${currency}:${locale}`,
 		() =>
 			new Intl.NumberFormat(numberLocale[locale], {
 				minimumFractionDigits: 0,
-				maximumFractionDigits: digits,
+				maximumFractionDigits: fractionDigits[currency],
 			}),
 	);
-	return formatter.format(amount / minorPerUnit(currency));
+
+/** The language's decimal mark, or nothing for a currency without cents. */
+const decimalMark = (currency: Currency, locale: Locale): string | undefined =>
+	inputFormatter(currency, locale)
+		.formatToParts(1.5)
+		.find((part) => part.type === "decimal")?.value;
+
+/** Past 15 digits a number stops being exact; no bill gets near it. */
+const MAX_TYPED_DIGITS = 15;
+
+/**
+ * What someone is typing, grouped as they type: "1250000" becomes
+ * "1.250.000" in Spanish and "1,250,000" in English. Only the language's
+ * decimal mark starts cents, and only in a currency that has them; any other
+ * mark is dropped, and the groups are put back where they belong.
+ */
+export const formatTypedAmount = ({
+	text,
+	currency,
+	locale,
+}: {
+	text: string;
+	currency: Currency;
+	locale: Locale;
+}): string => {
+	const formatter = inputFormatter(currency, locale);
+	const mark = decimalMark(currency, locale);
+	const markAt = mark === undefined ? -1 : text.indexOf(mark);
+	const wholeText = markAt === -1 ? text : text.slice(0, markAt);
+	const whole = wholeText
+		.replace(/\D/g, "")
+		.replace(/^0+(?=\d)/, "")
+		.slice(0, MAX_TYPED_DIGITS);
+
+	if (mark === undefined || markAt === -1) {
+		return whole === "" ? "" : formatter.format(Number(whole));
+	}
+	const cents = text
+		.slice(markAt + 1)
+		.replace(/\D/g, "")
+		.slice(0, fractionDigits[currency]);
+	const wholeShown = formatter.format(Number(whole || "0"));
+	return `${wholeShown}${mark}${cents}`;
+};
+
+/**
+ * A "." or "," someone just typed, in a currency with cents: they mean the
+ * decimal point, whatever their keyboard's mark, so it becomes the
+ * language's own before the amount is grouped.
+ */
+export const asDecimalMark = ({
+	text,
+	at,
+	currency,
+	locale,
+}: {
+	text: string;
+	at: number;
+	currency: Currency;
+	locale: Locale;
+}): string => {
+	const mark = decimalMark(currency, locale);
+	const isMark = text[at] === "." || text[at] === ",";
+	if (mark === undefined || !isMark) {
+		return text;
+	}
+	return `${text.slice(0, at)}${mark}${text.slice(at + 1)}`;
+};
+
+/**
+ * Pasted text read the way any amount is ("$1,250.50", "1.250,5"), then
+ * shown grouped in the language; what doesn't read as an amount is grouped
+ * as typed.
+ */
+export const formatPastedAmount = ({
+	text,
+	currency,
+	locale,
+}: {
+	text: string;
+	currency: Currency;
+	locale: Locale;
+}): string => {
+	const amount = parseAmount(text, currency);
+	return amount === null
+		? formatTypedAmount({ text, currency, locale })
+		: formatAmountInput({ amount, currency, locale });
 };
 
 /**

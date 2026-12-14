@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+	asDecimalMark,
 	currencySymbol,
 	formatAmountInput,
 	formatMoney,
+	formatPastedAmount,
+	formatTypedAmount,
 	parseAmount,
 } from "@/bills/money";
 
@@ -89,5 +92,92 @@ describe("currencySymbol", () => {
 	it("shows the sign the formatted amounts use", () => {
 		expect(currencySymbol({ currency: "COP", locale: "es" })).toBe("$");
 		expect(currencySymbol({ currency: "USD", locale: "en" })).toBe("$");
+	});
+});
+
+describe("formatTypedAmount", () => {
+	it.each([
+		["1250000", "COP", "es", "1.250.000"],
+		["1250000", "COP", "en", "1,250,000"],
+		["1.250.0000", "COP", "es", "12.500.000"],
+		["$ 60.000", "COP", "es", "60.000"],
+		["60,5", "COP", "es", "605"],
+		["007", "COP", "es", "7"],
+		["", "COP", "es", ""],
+		["abc", "COP", "es", ""],
+		["1250.5", "USD", "en", "1,250.5"],
+		["1250.", "USD", "en", "1,250."],
+		[".5", "USD", "en", "0.5"],
+		["1250.555", "USD", "en", "1,250.55"],
+		["1250,50", "USD", "es", "1.250,50"],
+		["12.5", "USD", "es", "125"],
+	] as const)("%j in %s (%s) shows as %j", (text, currency, locale, shown) => {
+		expect(formatTypedAmount({ text, currency, locale })).toBe(shown);
+	});
+
+	it.each([
+		["1250000", "COP", "es", 1_250_000],
+		["1250000", "COP", "en", 1_250_000],
+		["1250.5", "USD", "en", 125_050],
+		["1250,5", "USD", "es", 125_050],
+		["1250", "USD", "es", 125_000],
+	] as const)("%j in %s (%s) still reads as %i", (text, currency, locale, amount) => {
+		const shown = formatTypedAmount({ text, currency, locale });
+		expect(parseAmount(shown, currency)).toBe(amount);
+	});
+
+	it("leaves what it shows as it is", () => {
+		const shown = formatTypedAmount({
+			text: "1234567,8",
+			currency: "USD",
+			locale: "es",
+		});
+		expect(
+			formatTypedAmount({ text: shown, currency: "USD", locale: "es" }),
+		).toBe(shown);
+	});
+});
+
+describe("asDecimalMark", () => {
+	it.each([
+		// A dollar bill in Spanish, typed on a keyboard that only has ".".
+		["12.", 2, "USD", "es", "12,"],
+		// A dollar bill in English, typed on a keyboard that only has ",".
+		["12,", 2, "USD", "en", "12."],
+		["12,", 2, "USD", "es", "12,"],
+		// Pesos have no cents: the mark stays, and grouping drops it.
+		["12.", 2, "COP", "es", "12."],
+		["125", 2, "USD", "es", "125"],
+	] as const)("%j at %i in %s (%s) becomes %j", (text, at, currency, locale, marked) => {
+		expect(asDecimalMark({ text, at, currency, locale })).toBe(marked);
+	});
+
+	it("keeps the cents someone typed with the other keyboard's mark", () => {
+		const marked = asDecimalMark({
+			text: "12.",
+			at: 2,
+			currency: "USD",
+			locale: "es",
+		});
+		const shown = formatTypedAmount({
+			text: `${marked}50`,
+			currency: "USD",
+			locale: "es",
+		});
+		expect(shown).toBe("12,50");
+		expect(parseAmount(shown, "USD")).toBe(1_250);
+	});
+});
+
+describe("formatPastedAmount", () => {
+	it.each([
+		["$1,250.50", "USD", "es", "1.250,5", 125_050],
+		["1.250,50", "USD", "en", "1,250.5", 125_050],
+		["$ 60.000", "COP", "es", "60.000", 60_000],
+		["abc", "COP", "es", "", null],
+	] as const)("%j in %s (%s) shows as %j", (text, currency, locale, shown, amount) => {
+		const pasted = formatPastedAmount({ text, currency, locale });
+		expect(pasted).toBe(shown);
+		expect(parseAmount(pasted, currency)).toBe(amount);
 	});
 });

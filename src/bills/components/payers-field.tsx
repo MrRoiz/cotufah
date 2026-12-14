@@ -1,12 +1,11 @@
 import { PlusIcon, XIcon } from "lucide-react";
 import { billMoney } from "@/bills/bill-money";
+import { AmountInput } from "@/bills/components/amount-input";
 import type { Bill } from "@/bills/contract";
 import type { ExpenseDraft } from "@/bills/hooks/use-expense-draft";
-import { amountInputMode } from "@/bills/money";
 import { findPerson } from "@/bills/people";
 import type { Locale } from "@/config/app";
 import { getMessages, interpolate } from "@/i18n";
-import { Input } from "@/ui/input";
 import { PlayerAvatar } from "@/ui/player-avatar";
 
 /**
@@ -51,14 +50,13 @@ export const PayersField = ({
 							</span>
 							<span aria-hidden="true">{name}</span>
 						</label>
-						<Input
+						<AmountInput
 							autoComplete="off"
 							className="h-12 w-36 rounded-xl px-3 text-right font-bold"
 							id={inputId}
-							inputMode={amountInputMode(bill.currency)}
-							onChange={(event) =>
-								draft.setAmount(payer.personId, event.target.value)
-							}
+							currency={bill.currency}
+							lang={lang}
+							onValueChange={(text) => draft.setAmount(payer.personId, text)}
 							placeholder="0"
 							value={payer.amountText}
 						/>

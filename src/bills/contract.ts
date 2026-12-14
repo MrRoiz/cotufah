@@ -21,11 +21,23 @@ const companionSchema = z.object({
 	name: nameSchema,
 });
 
+/**
+ * How a person's part moves away from the fair one. `extra`: they put this
+ * much more, taken off everyone else's part, per head. `cap`: they put at most
+ * this much, and the rest of their part is spread over the others, per head.
+ */
+const adjustSchema = z.object({
+	mode: z.enum(["extra", "cap"]),
+	amount: z.number().int().positive().max(MAX_AMOUNT),
+});
+
 const personSchema = z.object({
 	id: idSchema,
 	name: nameSchema,
 	/** Bills saved before companions existed have none. */
 	companions: z.array(companionSchema).max(MAX_PEOPLE).default([]),
+	/** Absent means "Lo justo": their fair part, like everyone else. */
+	adjust: adjustSchema.optional(),
 });
 
 /** Amounts are integers in the currency's smallest unit: pesos, or cents. */
@@ -94,6 +106,7 @@ export const billSchema = z
 		}
 	});
 
+export type Adjust = z.infer<typeof adjustSchema>;
 export type Companion = z.infer<typeof companionSchema>;
 export type Person = z.infer<typeof personSchema>;
 export type Expense = z.infer<typeof expenseSchema>;

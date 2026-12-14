@@ -65,7 +65,7 @@ handing work off.
 
 | Module | What its `test.ts` pins down |
 |---|---|
-| `bills/settlement/` | splits and leftovers, balances, greedy transfers, companions and covers, random-bill invariants |
+| `bills/settlement/` | splits and leftovers, balances, greedy transfers, companions and covers, limits and extras (expected numbers from a separate reference implementation), random-bill invariants |
 | `bills/bill-edits/` | paid marks, settling, undo, reopen, stale marks after an edit, ids, companions |
 | `bills/money/` | reading typed amounts (COP and USD), formatting, round trips |
 | `bills/share-bill/` | share-link round trips, QR size, rejecting broken or hostile links |
@@ -306,7 +306,12 @@ fixed per bill from the locale it was made in. A person can bring **companions**
 for `Laura`): names only, they join expenses like anyone else but never pay or appear in a
 transfer, and their share lands on the host's balance. People and companions together are
 capped at `MAX_PEOPLE`. Leftover units of a split go one each to the first participants in
-participant order (each person, then their companions), so balances always sum to zero. Settling is
+participant order (each person, then their companions), so balances always sum to zero. A person
+can also **put in more** (an extra on top) or **have a limit**. Limits come first: a part above
+its limit is trimmed and the rest is spread per head over the people without one (with none,
+over the limited ones up to their limits; what still doesn't fit is missing, and a short bill
+has no transfers). Extras come next, per head over the others, never below zero. Every part
+carries the reasons that moved it from the fair one (`getSplit`). Settling is
 greedy (biggest debtor pays biggest creditor). A paid mark is keyed by `from>to:amount`, so an
 edit that changes the transfers drops the stale marks. Marking the last transfer sets
 `settledAt` and the bill becomes read-only until "Reabrir". Every edit saves immediately. A

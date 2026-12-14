@@ -2,14 +2,19 @@ import { describe, expect, it } from "vitest";
 
 import { MAX_AMOUNT, MAX_EXPENSES, MAX_PEOPLE } from "@/bills/contract";
 import {
+	type Balance,
 	billTotal,
 	getBalances,
 	getCovers,
+	getSplit,
 	getTransfers,
 	splitAmount,
+	type Transfer,
 } from "@/bills/settlement";
 import {
+	describeSplit,
 	describeTransfers,
+	type TestAdjust,
 	type TestExpense,
 	testBill,
 } from "@/bills/test-bill";
@@ -281,6 +286,12 @@ const seededRandom = (seed: number) => {
 	};
 };
 
+/** A whole number from `low` to `high`, both included. */
+const betweenOf =
+	(random: () => number) =>
+	(low: number, high: number): number =>
+		low + Math.floor(random() * (high - low + 1));
+
 const pickSome = <Item>(items: Item[], random: () => number): Item[] => {
 	const picked = items.filter(() => random() < 0.5);
 	const fallback = items[Math.floor(random() * items.length)];
@@ -289,8 +300,7 @@ const pickSome = <Item>(items: Item[], random: () => number): Item[] => {
 
 const randomBill = (seed: number) => {
 	const random = seededRandom(seed);
-	const between = (low: number, high: number) =>
-		low + Math.floor(random() * (high - low + 1));
+	const between = betweenOf(random);
 	const people = Array.from(
 		{ length: between(2, MAX_PEOPLE) },
 		(_, index) => `P${index + 1}`,
@@ -310,6 +320,42 @@ const randomBill = (seed: number) => {
 	return testBill({ people, expenses });
 };
 
+/**
+ * Doing every transfer leaves everyone even, with whole positive amounts,
+ * fewer transfers than the people who are not even, and only debtors paying
+ * creditors.
+ */
+const expectSettles = (balances: Balance[], transfers: Transfer[]) => {
+	// Doing every transfer leaves nobody owing anything.
+	const left = new Map(
+		balances.map((entry) => [entry.personId, entry.balance]),
+	);
+	for (const transfer of transfers) {
+		expect(Number.isInteger(transfer.amount)).toBe(true);
+		expect(transfer.amount).toBeGreaterThan(0);
+		expect(transfer.fromId).not.toBe(transfer.toId);
+		left.set(
+			transfer.fromId,
+			(left.get(transfer.fromId) ?? 0) + transfer.amount,
+		);
+		left.set(transfer.toId, (left.get(transfer.toId) ?? 0) - transfer.amount);
+	}
+	expect([...left.values()].every((balance) => balance === 0)).toBe(true);
+
+	// Greedy settling needs fewer transfers than the people who are not even.
+	const unsettled = balances.filter((entry) => entry.balance !== 0).length;
+	expect(transfers.length).toBeLessThanOrEqual(Math.max(0, unsettled - 1));
+
+	// Only debtors pay and only creditors get paid.
+	const balanceOf = new Map(
+		balances.map((entry) => [entry.personId, entry.balance]),
+	);
+	for (const transfer of transfers) {
+		expect(balanceOf.get(transfer.fromId)).toBeLessThan(0);
+		expect(balanceOf.get(transfer.toId)).toBeGreaterThan(0);
+	}
+};
+
 describe("getTransfers: 500 random bills", () => {
 	const seeds = Array.from({ length: 500 }, (_, index) => index + 1);
 
@@ -322,34 +368,7 @@ describe("getTransfers: 500 random bills", () => {
 		const totalShare = balances.reduce((sum, entry) => sum + entry.share, 0);
 		expect(totalShare).toBe(billTotal(bill));
 
-		// Doing every transfer leaves nobody owing anything.
-		const left = new Map(
-			balances.map((entry) => [entry.personId, entry.balance]),
-		);
-		for (const transfer of transfers) {
-			expect(Number.isInteger(transfer.amount)).toBe(true);
-			expect(transfer.amount).toBeGreaterThan(0);
-			expect(transfer.fromId).not.toBe(transfer.toId);
-			left.set(
-				transfer.fromId,
-				(left.get(transfer.fromId) ?? 0) + transfer.amount,
-			);
-			left.set(transfer.toId, (left.get(transfer.toId) ?? 0) - transfer.amount);
-		}
-		expect([...left.values()].every((balance) => balance === 0)).toBe(true);
-
-		// Greedy settling needs fewer transfers than the people who are not even.
-		const unsettled = balances.filter((entry) => entry.balance !== 0).length;
-		expect(transfers.length).toBeLessThanOrEqual(Math.max(0, unsettled - 1));
-
-		// Only debtors pay and only creditors get paid.
-		const balanceOf = new Map(
-			balances.map((entry) => [entry.personId, entry.balance]),
-		);
-		for (const transfer of transfers) {
-			expect(balanceOf.get(transfer.fromId)).toBeLessThan(0);
-			expect(balanceOf.get(transfer.toId)).toBeGreaterThan(0);
-		}
+		expectSettles(balances, transfers);
 	});
 });
 
@@ -561,8 +580,7 @@ describe("getCovers: what a host puts in for companions", () => {
  */
 const randomCompanionNight = (seed: number) => {
 	const random = seededRandom(seed);
-	const between = (low: number, high: number) =>
-		low + Math.floor(random() * (high - low + 1));
+	const between = betweenOf(random);
 	// Five people with up to three companions each stays within MAX_PEOPLE.
 	const people = Array.from(
 		{ length: between(2, 5) },
@@ -641,5 +659,743 @@ describe("companions: 300 random nights", () => {
 			expect(personIds.has(transfer.fromId)).toBe(true);
 			expect(personIds.has(transfer.toId)).toBe(true);
 		}
+	});
+});
+
+/**
+ * Limits and extras. Every expected number below comes from a separate
+ * reference implementation of the same rules (written apart from this code
+ * and checked against it on thousands of random bills), not from this module.
+ */
+describe("limits and extras: nights from the design and mixed bills", () => {
+	it("slide 3: Caro caps at 60.000, the other three cover the rest", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro", "Oscar"],
+			adjust: { Caro: { cap: 60_000 } },
+			expenses: [
+				{
+					name: "Restaurante",
+					paid: { Ana: 240_000 },
+					among: ["Ana", "Beto", "Caro", "Oscar"],
+				},
+				{
+					name: "Bar",
+					paid: { Beto: 120_000 },
+					among: ["Ana", "Beto", "Caro", "Oscar"],
+				},
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "100000 = 90000 +10000 capOthers (Caro)",
+				Beto: "100000 = 90000 +10000 capOthers (Caro)",
+				Caro: "60000 = 90000 -30000 capOwn",
+				Oscar: "100000 = 90000 +10000 capOthers (Caro)",
+			},
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+			"Oscar → Ana 100000",
+			"Caro → Ana 40000",
+			"Caro → Beto 20000",
+		]);
+	});
+
+	it("slide 4: Caro's limit, then Oscar puts 30.000 more", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro", "Oscar"],
+			adjust: { Caro: { cap: 60_000 }, Oscar: { extra: 30_000 } },
+			expenses: [
+				{
+					name: "Restaurante",
+					paid: { Ana: 240_000 },
+					among: ["Ana", "Beto", "Caro", "Oscar"],
+				},
+				{
+					name: "Bar",
+					paid: { Beto: 120_000 },
+					among: ["Ana", "Beto", "Caro", "Oscar"],
+				},
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "90000 = 90000 +10000 capOthers (Caro) -10000 extraOthers (Oscar)",
+				Beto: "90000 = 90000 +10000 capOthers (Caro) -10000 extraOthers (Oscar)",
+				Caro: "50000 = 90000 -30000 capOwn -10000 extraOthers (Oscar)",
+				Oscar: "130000 = 90000 +30000 extraOwn +10000 capOthers (Caro)",
+			},
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+			"Oscar → Ana 130000",
+			"Caro → Ana 20000",
+			"Caro → Beto 30000",
+		]);
+	});
+
+	it("slide 6: Oscar's limit covers him and Laura", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro", "Oscar"],
+			companions: { Oscar: ["Laura"] },
+			adjust: { Oscar: { cap: 100_000 } },
+			expenses: [
+				{
+					name: "Restaurante",
+					paid: { Ana: 150_000, Oscar: 100_000 },
+					among: ["Ana", "Beto", "Caro", "Oscar", "Laura"],
+				},
+				{
+					name: "Bar",
+					paid: { Beto: 90_000 },
+					among: ["Beto", "Caro", "Oscar"],
+				},
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "60000 = 50000 +10000 capOthers (Oscar)",
+				Beto: "90000 = 80000 +10000 capOthers (Oscar)",
+				Caro: "90000 = 80000 +10000 capOthers (Oscar)",
+				Oscar: "100000 = 130000 -30000 capOwn",
+			},
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+			"Caro → Ana 90000",
+		]);
+	});
+
+	it("slide 7: Ana puts more, Laura counts as one more head on Oscar", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro", "Oscar"],
+			companions: { Oscar: ["Laura"] },
+			adjust: { Ana: { extra: 50_000 } },
+			expenses: [
+				{
+					name: "Restaurante",
+					paid: { Ana: 150_000, Oscar: 100_000 },
+					among: ["Ana", "Beto", "Caro", "Oscar", "Laura"],
+				},
+				{
+					name: "Bar",
+					paid: { Beto: 90_000 },
+					among: ["Beto", "Caro", "Oscar"],
+				},
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "100000 = 50000 +50000 extraOwn",
+				Beto: "67500 = 80000 -12500 extraOthers (Ana)",
+				Caro: "67500 = 80000 -12500 extraOthers (Ana)",
+				Oscar: "105000 = 130000 -25000 extraOthers (Ana)",
+			},
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+			"Caro → Ana 50000",
+			"Caro → Beto 17500",
+			"Oscar → Beto 5000",
+		]);
+	});
+
+	it("slide 8: Dani skips the bar and Eli everything; Caro has a limit", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro", "Dani", "Eli"],
+			adjust: { Caro: { cap: 50_000 } },
+			expenses: [
+				{
+					name: "Restaurante",
+					paid: { Ana: 200_000 },
+					among: ["Ana", "Beto", "Caro", "Dani"],
+				},
+				{ name: "Bar", paid: { Beto: 90_000 }, among: ["Ana", "Beto", "Caro"] },
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "90000 = 80000 +10000 capOthers (Caro)",
+				Beto: "90000 = 80000 +10000 capOthers (Caro)",
+				Caro: "50000 = 80000 -30000 capOwn",
+				Dani: "60000 = 50000 +10000 capOthers (Caro)",
+				Eli: "0 = 0",
+			},
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+			"Dani → Ana 60000",
+			"Caro → Ana 50000",
+		]);
+	});
+
+	it("slide 11: everyone has a limit and 90.000 are missing", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro", "Oscar"],
+			adjust: {
+				Ana: { cap: 80_000 },
+				Beto: { cap: 80_000 },
+				Caro: { cap: 60_000 },
+				Oscar: { cap: 50_000 },
+			},
+			expenses: [
+				{
+					name: "Restaurante",
+					paid: { Ana: 240_000 },
+					among: ["Ana", "Beto", "Caro", "Oscar"],
+				},
+				{
+					name: "Bar",
+					paid: { Beto: 120_000 },
+					among: ["Ana", "Beto", "Caro", "Oscar"],
+				},
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 90_000,
+			people: {
+				Ana: "80000 = 90000 -10000 capOwn",
+				Beto: "80000 = 90000 -10000 capOwn",
+				Caro: "60000 = 90000 -30000 capOwn",
+				Oscar: "50000 = 90000 -40000 capOwn",
+			},
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([]);
+	});
+
+	it("slide 11: the limits add up exactly", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro", "Oscar"],
+			adjust: {
+				Ana: { cap: 80_000 },
+				Beto: { cap: 80_000 },
+				Caro: { cap: 60_000 },
+				Oscar: { cap: 140_000 },
+			},
+			expenses: [
+				{
+					name: "Restaurante",
+					paid: { Ana: 240_000 },
+					among: ["Ana", "Beto", "Caro", "Oscar"],
+				},
+				{
+					name: "Bar",
+					paid: { Beto: 120_000 },
+					among: ["Ana", "Beto", "Caro", "Oscar"],
+				},
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "80000 = 90000 -10000 capOwn",
+				Beto: "80000 = 90000 -10000 capOwn",
+				Caro: "60000 = 90000 -30000 capOwn",
+				Oscar: "140000 = 90000 +50000 capOthers (Ana, Beto, Caro)",
+			},
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+			"Oscar → Ana 140000",
+			"Caro → Ana 20000",
+			"Caro → Beto 40000",
+		]);
+	});
+
+	it("slide 11: the limits leave 20.000 to spare", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro", "Oscar"],
+			adjust: {
+				Ana: { cap: 80_000 },
+				Beto: { cap: 80_000 },
+				Caro: { cap: 60_000 },
+				Oscar: { cap: 160_000 },
+			},
+			expenses: [
+				{
+					name: "Restaurante",
+					paid: { Ana: 240_000 },
+					among: ["Ana", "Beto", "Caro", "Oscar"],
+				},
+				{
+					name: "Bar",
+					paid: { Beto: 120_000 },
+					among: ["Ana", "Beto", "Caro", "Oscar"],
+				},
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "80000 = 90000 -10000 capOwn",
+				Beto: "80000 = 90000 -10000 capOwn",
+				Caro: "60000 = 90000 -30000 capOwn",
+				Oscar: "140000 = 90000 +50000 capOthers (Ana, Beto, Caro)",
+			},
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+			"Oscar → Ana 140000",
+			"Caro → Ana 20000",
+			"Caro → Beto 40000",
+		]);
+	});
+
+	it("slide 13: Ana puts 90.000 more over nine heads", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro", "Oscar"],
+			companions: {
+				Caro: ["Sofía", "Tomás", "Lucía", "Pedro"],
+				Oscar: ["Laura", "Carlos"],
+			},
+			adjust: { Ana: { extra: 90_000 } },
+			expenses: [
+				{
+					name: "Cena",
+					paid: { Ana: 500_000 },
+					among: [
+						"Ana",
+						"Beto",
+						"Caro",
+						"Sofía",
+						"Tomás",
+						"Lucía",
+						"Pedro",
+						"Oscar",
+						"Laura",
+						"Carlos",
+					],
+				},
+				{
+					name: "Bar",
+					paid: { Beto: 150_000 },
+					among: ["Ana", "Beto", "Oscar", "Laura", "Carlos"],
+				},
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "170000 = 80000 +90000 extraOwn",
+				Beto: "70000 = 80000 -10000 extraOthers (Ana)",
+				Caro: "200000 = 250000 -50000 extraOthers (Ana)",
+				Oscar: "210000 = 240000 -30000 extraOthers (Ana)",
+			},
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+			"Oscar → Ana 210000",
+			"Caro → Ana 120000",
+			"Caro → Beto 80000",
+		]);
+	});
+
+	it("a long night: companions, people left out, three limits and three extras", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro", "Dani", "Eli", "Fer", "Hugo"],
+			companions: { Ana: ["Laura"], Caro: ["Sofía", "Tomás"], Fer: ["Gabi"] },
+			adjust: {
+				Ana: { extra: 40_000 },
+				Caro: { cap: 90_000 },
+				Dani: { cap: 70_000 },
+				Eli: { extra: 25_000 },
+				Fer: { cap: 60_000 },
+				Hugo: { extra: 15_000 },
+			},
+			expenses: [
+				{
+					name: "Cena",
+					paid: { Ana: 300_000, Dani: 187_300 },
+					among: [
+						"Ana",
+						"Laura",
+						"Beto",
+						"Caro",
+						"Sofía",
+						"Tomás",
+						"Dani",
+						"Fer",
+					],
+				},
+				{
+					name: "Taxi",
+					paid: { Beto: 63_000 },
+					among: ["Ana", "Laura", "Beto", "Fer", "Gabi"],
+				},
+				{
+					name: "Bar",
+					paid: { Caro: 211_111 },
+					among: ["Caro", "Sofía", "Dani", "Fer", "Ana"],
+				},
+				{
+					name: "Helados",
+					paid: { Fer: 37_001 },
+					among: ["Laura", "Sofía", "Tomás", "Gabi"],
+				},
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "433876 = 198500 +40000 extraOwn +204266 capOthers (Caro, Dani, Fer) -8890 extraOthers (Eli, Hugo)",
+				Beto: "165486 = 73513 +102133 capOthers (Caro, Dani, Fer) -10160 extraOthers (Ana, Eli, Hugo)",
+				Caro: "59522 = 285681 -195681 capOwn -30478 extraOthers (Ana, Eli, Hugo)",
+				Dani: "59842 = 103134 -33134 capOwn -10158 extraOthers (Ana, Eli, Hugo)",
+				Eli: "25000 = 0 +25000 extraOwn",
+				Fer: "39686 = 137584 -77584 capOwn -20314 extraOthers (Ana, Eli, Hugo)",
+				Hugo: "15000 = 0 +15000 extraOwn",
+			},
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+			"Ana → Caro 133876",
+			"Beto → Caro 17713",
+			"Beto → Dani 84773",
+			"Eli → Dani 25000",
+			"Hugo → Dani 15000",
+			"Fer → Dani 2685",
+		]);
+	});
+
+	it("an extra bigger than what the others owe stops at what they owe", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro"],
+			companions: { Beto: ["Laura"] },
+			adjust: { Ana: { extra: 500_000 } },
+			expenses: [
+				{
+					name: "Café",
+					paid: { Caro: 30_000 },
+					among: ["Beto", "Laura", "Caro"],
+				},
+				{ name: "Pan", paid: { Ana: 10_000 }, among: ["Ana", "Beto"] },
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "40000 = 5000 +35000 extraOwn",
+				Beto: "0 = 25000 -25000 extraOthers (Ana)",
+				Caro: "0 = 10000 -10000 extraOthers (Ana)",
+			},
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+			"Ana → Caro 30000",
+		]);
+	});
+
+	it("two extras in a row: the second sees what the first left", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro", "Dani"],
+			companions: { Dani: ["Eva"] },
+			adjust: { Ana: { extra: 60_000 }, Beto: { extra: 60_000 } },
+			expenses: [
+				{
+					name: "Asado",
+					paid: { Caro: 200_000 },
+					among: ["Ana", "Beto", "Caro", "Dani", "Eva"],
+				},
+				{ name: "Hielo", paid: { Dani: 9000 }, among: ["Caro", "Dani"] },
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "85000 = 40000 +60000 extraOwn -15000 extraOthers (Beto)",
+				Beto: "85000 = 40000 +60000 extraOwn -15000 extraOthers (Ana)",
+				Caro: "14500 = 44500 -30000 extraOthers (Ana, Beto)",
+				Dani: "24500 = 84500 -60000 extraOthers (Ana, Beto)",
+			},
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+			"Ana → Caro 85000",
+			"Beto → Caro 85000",
+			"Dani → Caro 15500",
+		]);
+	});
+
+	it("a host's limit covers their companions, and only free heads pick it up", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro", "Dani"],
+			companions: { Ana: ["Bea", "Cris", "Dora"], Caro: ["Leo"] },
+			adjust: { Ana: { cap: 100_000 }, Dani: { cap: 30_000 } },
+			expenses: [
+				{
+					name: "Finca",
+					paid: { Beto: 400_000 },
+					among: ["Ana", "Bea", "Cris", "Dora", "Beto", "Caro", "Leo", "Dani"],
+				},
+				{
+					name: "Mercado",
+					paid: { Caro: 123_457 },
+					among: ["Ana", "Bea", "Caro", "Leo", "Dani"],
+				},
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "100000 = 249384 -149384 capOwn",
+				Beto: "114692 = 50000 +64692 capOthers (Ana, Dani)",
+				Caro: "278765 = 149382 +129383 capOthers (Ana, Dani)",
+				Dani: "30000 = 74691 -44691 capOwn",
+			},
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+			"Caro → Beto 155308",
+			"Ana → Beto 100000",
+			"Dani → Beto 30000",
+		]);
+	});
+
+	it("a limit on someone who joined nothing changes nothing", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro"],
+			adjust: { Caro: { cap: 1000 } },
+			expenses: [
+				{ name: "Cine", paid: { Ana: 50_000 }, among: ["Ana", "Beto"] },
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: { Ana: "25000 = 25000", Beto: "25000 = 25000", Caro: "0 = 0" },
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+			"Beto → Ana 25000",
+		]);
+	});
+
+	it("someone who joined nothing owes only their own extra", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro"],
+			companions: { Beto: ["Laura"] },
+			adjust: { Caro: { extra: 20_000 } },
+			expenses: [
+				{
+					name: "Cine",
+					paid: { Ana: 60_000 },
+					among: ["Ana", "Beto", "Laura"],
+				},
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "13333 = 20000 -6667 extraOthers (Caro)",
+				Beto: "26667 = 40000 -13333 extraOthers (Caro)",
+				Caro: "20000 = 0 +20000 extraOwn",
+			},
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+			"Beto → Ana 26667",
+			"Caro → Ana 20000",
+		]);
+	});
+
+	it("everyone capped: limits with room take the uncovered part, up to their limit", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro"],
+			companions: { Beto: ["Laura"] },
+			adjust: {
+				Ana: { cap: 50_000 },
+				Beto: { cap: 200_000 },
+				Caro: { cap: 120_000 },
+			},
+			expenses: [
+				{
+					name: "Hotel",
+					paid: { Ana: 300_000 },
+					among: ["Ana", "Beto", "Laura", "Caro"],
+				},
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "50000 = 75000 -25000 capOwn",
+				Beto: "166667 = 150000 +16667 capOthers (Ana)",
+				Caro: "83333 = 75000 +8333 capOthers (Ana)",
+			},
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+			"Beto → Ana 166667",
+			"Caro → Ana 83333",
+		]);
+	});
+
+	it("everyone capped with a companion: short by a few pesos", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro"],
+			companions: { Beto: ["Laura"] },
+			adjust: {
+				Ana: { cap: 99_999 },
+				Beto: { cap: 100_000 },
+				Caro: { cap: 100_000 },
+			},
+			expenses: [
+				{
+					name: "Hotel",
+					paid: { Ana: 300_000 },
+					among: ["Ana", "Beto", "Laura", "Caro"],
+				},
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 1,
+			people: {
+				Ana: "99999 = 75000 +24999 capOthers (Beto)",
+				Beto: "100000 = 150000 -50000 capOwn",
+				Caro: "100000 = 75000 +25000 capOthers (Beto)",
+			},
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([]);
+	});
+
+	it("leftover units go in participant order through limits and extras", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro", "Dani"],
+			companions: { Beto: ["Laura"] },
+			adjust: { Ana: { cap: 1 }, Caro: { extra: 5 } },
+			expenses: [
+				{
+					name: "Chicle",
+					paid: { Dani: 10 },
+					among: ["Ana", "Beto", "Laura", "Caro", "Dani"],
+				},
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "0 = 2 -1 capOwn -1 extraOthers (Caro)",
+				Beto: "2 = 4 +1 capOthers (Ana) -3 extraOthers (Caro)",
+				Caro: "7 = 2 +5 extraOwn",
+				Dani: "1 = 2 -1 extraOthers (Caro)",
+			},
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+			"Caro → Dani 7",
+			"Beto → Dani 2",
+		]);
+	});
+
+	it("USD in cents: limits and extras keep every cent", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro", "Dani"],
+			companions: { Beto: ["Laura"] },
+			adjust: { Ana: { cap: 2501 }, Beto: { extra: 333 }, Dani: { cap: 1 } },
+			currency: "USD",
+			expenses: [
+				{
+					name: "Pizza",
+					paid: { Caro: 10_001 },
+					among: ["Ana", "Beto", "Laura", "Caro", "Dani"],
+				},
+				{ name: "Soda", paid: { Beto: 707 }, among: ["Ana", "Caro", "Dani"] },
+			],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "2071 = 2237 -166 extraOthers (Beto)",
+				Beto: "5823 = 4000 +333 extraOwn +1490 capOthers (Dani)",
+				Caro: "2814 = 2236 +744 capOthers (Dani) -166 extraOthers (Beto)",
+				Dani: "0 = 2235 -2234 capOwn -1 extraOthers (Beto)",
+			},
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+			"Beto → Caro 5116",
+			"Ana → Caro 2071",
+		]);
+	});
+});
+
+/**
+ * A random night with companions, people left out of some or all expenses,
+ * and random limits and extras.
+ */
+const randomAdjustedNight = (seed: number) => {
+	const random = seededRandom(seed);
+	const between = betweenOf(random);
+	const people = Array.from(
+		{ length: between(2, 7) },
+		(_, index) => `P${index + 1}`,
+	);
+	const companions: Record<string, string[]> = {};
+	for (const host of people) {
+		if (random() < 0.35) {
+			companions[host] = Array.from(
+				{ length: between(1, 2) },
+				(_, index) => `${host}-C${index + 1}`,
+			);
+		}
+	}
+	const adjust: TestAdjust = {};
+	for (const name of people) {
+		const roll = random();
+		if (roll < 0.3) {
+			adjust[name] = { cap: between(1, 400_000) };
+		} else if (roll < 0.5) {
+			adjust[name] = { extra: between(1, 400_000) };
+		}
+	}
+	const everyone = people.flatMap((name) => [
+		name,
+		...(companions[name] ?? []),
+	]);
+	// Leave the last person out of everything now and then.
+	const joinable =
+		random() < 0.3
+			? everyone.filter((name) => name !== people.at(-1))
+			: everyone;
+	const expenses: TestExpense[] = Array.from(
+		{ length: between(1, 6) },
+		(_, index) => ({
+			name: `Gasto ${index + 1}`,
+			paid: Object.fromEntries(
+				pickSome(people, random)
+					.slice(0, 2)
+					.map((name) => [name, between(1, 600_000)]),
+			),
+			among: pickSome(joinable, random),
+		}),
+	);
+	return testBill({ people, companions, adjust, expenses });
+};
+
+describe("limits and extras: 1000 random nights", () => {
+	const seeds = Array.from({ length: 1000 }, (_, index) => index + 1);
+
+	it.each(seeds)("seed %i keeps every rule", (seed) => {
+		const bill = randomAdjustedNight(seed);
+		const { balances, missing } = getSplit(bill);
+		const transfers = getTransfers(bill);
+		const total = billTotal(bill);
+		const shares = balances.reduce((sum, entry) => sum + entry.share, 0);
+
+		if (missing > 0) {
+			// Short: everyone with a part is at their limit, and nobody pays yet.
+			expect(transfers).toEqual([]);
+			expect(shares + missing).toBe(total);
+			return;
+		}
+		expect(shares).toBe(total);
+
+		for (const [index, entry] of balances.entries()) {
+			const adjust = bill.people[index]?.adjust;
+			expect(entry.share).toBeGreaterThanOrEqual(0);
+			if (adjust?.mode === "cap") {
+				expect(entry.share).toBeLessThanOrEqual(adjust.amount);
+			}
+			// The reason lines explain the whole difference from the fair part.
+			const moved = entry.reasons.reduce(
+				(sum, reason) => sum + reason.amount,
+				0,
+			);
+			expect(entry.fairShare + moved).toBe(entry.share);
+			// Someone in no expense owes only their own extra.
+			if (entry.heads === 0) {
+				const own = entry.reasons.find((reason) => reason.kind === "extraOwn");
+				expect(entry.share).toBe(own?.amount ?? 0);
+			}
+		}
+
+		expectSettles(balances, transfers);
 	});
 });

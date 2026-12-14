@@ -2,7 +2,7 @@ import { togglePaid } from "@/bills/bill-edits";
 import { type Bill, billSchema } from "@/bills/contract";
 import type { Currency } from "@/bills/money";
 import { findPerson } from "@/bills/people";
-import { getTransfers, type Transfer } from "@/bills/settlement";
+import { getSplit, getTransfers, type Transfer } from "@/bills/settlement";
 
 /**
  * Test-only builder: write a bill with names instead of ids, so a test reads
@@ -18,15 +18,20 @@ export type TestExpense = {
 	among?: string[];
 };
 
+/** Who puts more or has a limit, by name: `{ Caro: { cap: 60_000 } }`. */
+export type TestAdjust = Record<string, { cap: number } | { extra: number }>;
+
 export const testBill = ({
 	people,
 	companions = {},
+	adjust = {},
 	expenses = [],
 	currency = "COP",
 }: {
 	people: string[];
 	/** Who pays for whom, by name: `{ Oscar: ["Laura"] }`. */
 	companions?: Record<string, string[]>;
+	adjust?: TestAdjust;
 	expenses?: TestExpense[];
 	currency?: Currency;
 }): Bill => {
@@ -51,6 +56,23 @@ export const testBill = ({
 	if (unknownHost !== undefined) {
 		throw new Error(`testBill: host "${unknownHost}" is not one of the people`);
 	}
+	const unknownAdjust = Object.keys(adjust).find(
+		(name) => !people.includes(name),
+	);
+	if (unknownAdjust !== undefined) {
+		throw new Error(
+			`testBill: "${unknownAdjust}" in adjust is not one of the people`,
+		);
+	}
+	const adjustOf = (name: string) => {
+		const entry = adjust[name];
+		if (!entry) {
+			return {};
+		}
+		return "cap" in entry
+			? { adjust: { mode: "cap" as const, amount: entry.cap } }
+			: { adjust: { mode: "extra" as const, amount: entry.extra } };
+	};
 
 	const bill: Bill = {
 		id: "test-bill",
@@ -61,6 +83,7 @@ export const testBill = ({
 			id: idOf(name),
 			name,
 			companions: companionsOf(name),
+			...adjustOf(name),
 		})),
 		expenses: expenses.map((expense, index) => ({
 			id: `e${index + 1}`,
@@ -91,6 +114,35 @@ export const describeTransfers = (
 		const to = findPerson(bill, transfer.toId).name;
 		return `${from} → ${to} ${transfer.amount}`;
 	});
+
+/**
+ * Each person's part as a person would explain it, plus what is missing:
+ * `"100000 = 90000 +10000 capOthers (Caro)"` reads "owes 100.000: the fair
+ * 90.000, plus 10.000 for Caro's limit".
+ */
+export const describeSplit = (
+	bill: Bill,
+): { missing: number; people: Record<string, string> } => {
+	const { balances, missing } = getSplit(bill);
+	const nameOf = (personId: string) => findPerson(bill, personId).name;
+	const people = Object.fromEntries(
+		balances.map((balance) => {
+			const reasons = balance.reasons.map((reason) => {
+				const sign = reason.amount < 0 ? "-" : "+";
+				const names =
+					"personIds" in reason
+						? ` (${reason.personIds.map(nameOf).join(", ")})`
+						: "";
+				return ` ${sign}${Math.abs(reason.amount)} ${reason.kind}${names}`;
+			});
+			return [
+				nameOf(balance.personId),
+				`${balance.share} = ${balance.fairShare}${reasons.join("")}`,
+			];
+		}),
+	);
+	return { missing, people };
+};
 
 /** Marks every transfer as paid, in order: the last one settles the bill. */
 export const payEveryTransfer = (bill: Bill, now: number): Bill =>

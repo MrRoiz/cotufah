@@ -67,7 +67,7 @@ export const BalanceRow = ({
 			<tr className="border-border border-t-2">
 				<th className="py-1 pr-2 text-left font-normal" scope="row">
 					<button
-						aria-controls={isOpen ? breakdownId : undefined}
+						aria-controls={breakdownId}
 						aria-expanded={isOpen}
 						className="flex min-h-11 w-full items-center gap-1 text-left"
 						onClick={onToggle}
@@ -108,21 +108,37 @@ export const BalanceRow = ({
 					)}
 				</td>
 			</tr>
-			{isOpen ? (
-				<tr id={breakdownId}>
-					<td className="pb-3" colSpan={4}>
-						<BalanceBreakdown
-							balance={balance}
-							bill={bill}
-							isShort={isShort}
-							lang={lang}
-							name={person.name}
-							onAdjust={onAdjust}
-							transfers={transfers}
-						/>
-					</td>
-				</tr>
-			) : null}
+			<tr id={breakdownId}>
+				<td className="p-0" colSpan={4}>
+					{/* Always rendered so it can slide closed too: rows from 0fr to 1fr
+					    animate to the content's height, and `inert` keeps a closed one
+					    out of focus and screen readers. */}
+					<div
+						className={cn(
+							"grid transition-[grid-template-rows,opacity] duration-300 ease-out",
+							{
+								"grid-rows-[1fr] opacity-100": isOpen,
+								"grid-rows-[0fr] opacity-0": !isOpen,
+							},
+						)}
+						inert={!isOpen}
+					>
+						<div className="overflow-hidden">
+							<div className="pb-3">
+								<BalanceBreakdown
+									balance={balance}
+									bill={bill}
+									isShort={isShort}
+									lang={lang}
+									name={person.name}
+									onAdjust={onAdjust}
+									transfers={transfers}
+								/>
+							</div>
+						</div>
+					</div>
+				</td>
+			</tr>
 		</>
 	);
 };

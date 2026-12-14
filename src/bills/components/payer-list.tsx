@@ -44,7 +44,7 @@ export const PayerList = ({
 
 	return (
 		<>
-			<ol className="flex flex-col gap-2.5">
+			<ol className="flex flex-col gap-4">
 				{groupByPayer(transfers).map((group) => (
 					<PayerCard
 						balance={balanceOf(split, group.fromId)}

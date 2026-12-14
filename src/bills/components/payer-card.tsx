@@ -54,7 +54,7 @@ export const PayerCard = ({
 	return (
 		<li
 			className={cn(
-				"flex flex-col gap-2 rounded-xl border-2 border-foreground bg-card py-2 pr-2 pl-2.5",
+				"flex flex-col gap-3 rounded-xl border-2 border-foreground bg-card p-4",
 				isAllPaid ? null : "shadow-sticker",
 			)}
 		>

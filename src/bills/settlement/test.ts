@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { MAX_AMOUNT, MAX_EXPENSES, MAX_PEOPLE } from "@/bills/contract";
 import {
 	type Balance,
+	balanceOf,
 	billTotal,
 	extraMax,
 	getBalances,
@@ -10,6 +11,7 @@ import {
 	getCovers,
 	getSplit,
 	getTransfers,
+	groupByPayer,
 	splitAmount,
 	type Transfer,
 } from "@/bills/settlement";
@@ -357,6 +359,34 @@ const expectSettles = (balances: Balance[], transfers: Transfer[]) => {
 		expect(balanceOf.get(transfer.toId)).toBeGreaterThan(0);
 	}
 };
+
+describe("groupByPayer and balanceOf: one card per payer", () => {
+	const bill = testBill({
+		people: crew,
+		expenses: [{ name: "Cena", paid: { Dani: 120_000 } }],
+	});
+	const ids = Object.fromEntries(
+		bill.people.map((person) => [person.name, person.id]),
+	);
+
+	it("keeps each payer's transfers together, in settling order", () => {
+		const transfers: Transfer[] = [
+			{ key: "a", fromId: "p1", toId: "p3", amount: 10 },
+			{ key: "b", fromId: "p2", toId: "p3", amount: 20 },
+			{ key: "c", fromId: "p1", toId: "p4", amount: 30 },
+		];
+		expect(groupByPayer(transfers)).toEqual([
+			{ fromId: "p1", transfers: [transfers[0], transfers[2]] },
+			{ fromId: "p2", transfers: [transfers[1]] },
+		]);
+	});
+
+	it("finds someone's line by id", () => {
+		const split = getSplit(bill);
+		expect(balanceOf(split, ids.Dani ?? "")?.balance).toBe(90_000);
+		expect(balanceOf(split, "nobody")).toBeUndefined();
+	});
+});
 
 describe("getTransfers: 500 random bills", () => {
 	const seeds = Array.from({ length: 500 }, (_, index) => index + 1);

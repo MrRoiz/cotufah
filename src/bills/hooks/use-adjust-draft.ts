@@ -39,11 +39,9 @@ export const useAdjustDraft = ({
 		personId,
 		adjust: mode === "fair" ? undefined : { mode, amount },
 	});
-	const nextBill = setAdjust({
-		bill,
-		personId,
-		adjust: mode === "fair" || amount === null ? undefined : { mode, amount },
-	});
+	const adjust =
+		mode === "fair" || amount === null ? undefined : { mode, amount };
+	const nextBill = setAdjust({ bill, personId, adjust });
 	// While a limit is being typed it counts as zero, so the counter stays put.
 	const counted =
 		mode === "cap" && amount === null
@@ -78,7 +76,8 @@ export const useAdjustDraft = ({
 		problem,
 		canSave: problem === null,
 		budget: getBudget(counted),
-		/** The bill with this person's new mode, for "Listo". */
+		/** What "Listo" saves, and the bill with it. */
+		adjust,
 		nextBill,
 	};
 };

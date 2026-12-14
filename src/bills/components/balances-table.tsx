@@ -1,24 +1,58 @@
-import { Fragment } from "react";
+import { LockIcon } from "lucide-react";
+import { Fragment, useState } from "react";
+import { toast } from "sonner";
 
-import { billMoney } from "@/bills/bill-money";
+import { isFrozen } from "@/bills/bill-edits";
+import { AdjustRow } from "@/bills/components/adjust-row";
+import { BalanceRow } from "@/bills/components/balance-row";
 import type { Bill } from "@/bills/contract";
-import { coveredNames, findPerson } from "@/bills/people";
-import { getBalances } from "@/bills/settlement";
+import { balanceOf, type Split } from "@/bills/settlement";
 import type { Locale } from "@/config/app";
-import { formatList, getMessages, interpolate } from "@/i18n";
-import { cn } from "@/lib/utils";
+import { getMessages } from "@/i18n";
 
 /**
- * What each person paid, what their share was (their companions' included,
- * spelled out in a row below), and the difference.
+ * What each person paid, what their part ended up being, and the
+ * difference. While nobody has marked a payment, tapping someone opens their
+ * row to set how much they put in: nothing changes until "Listo".
  */
-export const BalancesTable = ({ bill, lang }: { bill: Bill; lang: Locale }) => {
+export const BalancesTable = ({
+	bill,
+	split,
+	lang,
+	onChange,
+}: {
+	bill: Bill;
+	split: Split;
+	lang: Locale;
+	/** Whether the change was saved. */
+	onChange: (bill: Bill) => boolean;
+}) => {
 	const messages = getMessages(lang);
-	const money = billMoney(bill, lang);
+	const [openId, setOpenId] = useState<string | null>(null);
+	const canAdjust = !isFrozen(bill);
+	const columns = [
+		messages.bills.columnPaid,
+		messages.bills.columnShare,
+		messages.bills.columnBalance,
+	];
 
 	return (
 		<section className="flex flex-col gap-2">
-			<h2 className="font-bold text-lg">{messages.bills.balancesTitle}</h2>
+			<div className="flex items-baseline justify-between gap-2">
+				<h2 className="font-bold text-lg">{messages.bills.balancesTitle}</h2>
+				{canAdjust ? (
+					<span className="text-muted-foreground text-sm">
+						{messages.bills.tapToAdjust}
+					</span>
+				) : null}
+			</div>
+			{/* A settled bill says so at the top; an open one says why rows stay shut. */}
+			{canAdjust || bill.settledAt !== undefined ? null : (
+				<p className="flex items-start gap-2 rounded-xl border-2 border-border p-3 text-sm">
+					<LockIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+					{messages.bills.frozenSettle}
+				</p>
+			)}
 			<div className="overflow-x-auto">
 				<table className="w-full border-collapse text-right text-sm tabular-nums">
 					<thead className="text-muted-foreground">
@@ -26,62 +60,48 @@ export const BalancesTable = ({ bill, lang }: { bill: Bill; lang: Locale }) => {
 							<th className="py-1 text-left font-bold" scope="col">
 								{messages.bills.columnPerson}
 							</th>
-							<th className="py-1 font-bold" scope="col">
-								{messages.bills.columnPaid}
-							</th>
-							<th className="py-1 font-bold" scope="col">
-								{messages.bills.columnShare}
-							</th>
-							<th className="py-1 font-bold" scope="col">
-								{messages.bills.columnBalance}
-							</th>
+							{columns.map((column) => (
+								<th className="py-1 font-bold" key={column} scope="col">
+									{column}
+								</th>
+							))}
 						</tr>
 					</thead>
 					<tbody>
-						{getBalances(bill).map((entry) => {
-							const { name } = findPerson(bill, entry.personId);
-							const covered = coveredNames(bill, entry.personId);
-							const hasCovers = entry.coveredShare > 0;
+						{bill.people.map((person) => {
+							const balance = balanceOf(split, person.id);
+							if (!balance) {
+								return null;
+							}
+							const isOpen = openId === person.id;
 							return (
-								<Fragment key={entry.personId}>
-									<tr className="border-border border-t-2">
-										<th
-											className="py-2 pr-2 text-left font-extrabold"
-											scope="row"
-										>
-											{name}
-											{hasCovers ? (
-												<span className="ml-1.5 rounded-full bg-accent-plum px-1.5 py-0.5 font-extrabold text-accent-plum-foreground text-xs">
-													+{covered.length}
-												</span>
-											) : null}
-										</th>
-										<td className="py-2 pl-2">{money(entry.paid)}</td>
-										<td className="py-2 pl-2">{money(entry.share)}</td>
-										<td className="py-2 pl-2">
-											<span
-												className={cn(
-													"whitespace-nowrap font-extrabold",
-													entry.balance > 0 &&
-														"rounded-full border-2 border-foreground bg-accent-lime px-2 text-accent-ink",
-												)}
-											>
-												{entry.balance > 0 ? "+" : null}
-												{money(entry.balance)}
-											</span>
-										</td>
-									</tr>
-									{hasCovers ? (
+								<Fragment key={person.id}>
+									<BalanceRow
+										balance={balance}
+										bill={bill}
+										isOpen={canAdjust ? isOpen : undefined}
+										isShort={split.missing > 0}
+										lang={lang}
+										onOpen={() => setOpenId(isOpen ? null : person.id)}
+										person={person}
+									/>
+									{canAdjust && isOpen ? (
 										<tr>
-											<td
-												className="pb-2 text-left text-muted-foreground text-xs"
-												colSpan={4}
-											>
-												{interpolate(messages.bills.balanceCovers, {
-													share: money(entry.share),
-													amount: money(entry.coveredShare),
-													names: formatList(lang, covered),
-												})}
+											<td className="pb-3 text-left" colSpan={4}>
+												<AdjustRow
+													bill={bill}
+													lang={lang}
+													onSave={(next, savedLine) => {
+														// A failed write shows its error and keeps the row open.
+														if (onChange(next)) {
+															setOpenId(null);
+															toast(messages.bills.adjustSaved, {
+																description: savedLine,
+															});
+														}
+													}}
+													person={person}
+												/>
 											</td>
 										</tr>
 									) : null}

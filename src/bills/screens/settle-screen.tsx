@@ -1,14 +1,22 @@
 import { Link } from "@tanstack/react-router";
 import { LockIcon } from "lucide-react";
-
 import { togglePaid, undoLastPaid } from "@/bills/bill-edits";
+import { billMoney } from "@/bills/bill-money";
 import { BalancesTable } from "@/bills/components/balances-table";
 import { BillNotFound } from "@/bills/components/bill-not-found";
+import { BudgetCounter } from "@/bills/components/budget-counter";
+import { PayerCard } from "@/bills/components/payer-card";
 import { ShareBillButton } from "@/bills/components/share-bill-button";
-import { TransferCard } from "@/bills/components/transfer-card";
 import { useSavedBill } from "@/bills/hooks/use-saved-bill";
 import { settleStatus } from "@/bills/settle-status";
-import { getTransfers } from "@/bills/settlement";
+import {
+	balanceOf,
+	billTotal,
+	getBudget,
+	getSplit,
+	getTransfers,
+	groupByPayer,
+} from "@/bills/settlement";
 import type { Locale } from "@/config/app";
 import { getMessages } from "@/i18n";
 import { AppShell } from "@/layout/app-shell";
@@ -18,8 +26,10 @@ import { Button } from "@/ui/button";
 import { Kicker } from "@/ui/kicker";
 
 /**
- * Who pays whom, with a "paid" mark per transfer. Marking the last one
- * settles the bill; "undo" right there takes that last mark back.
+ * Who pays whom: one receipt-like card per payer, with a "paid" mark per
+ * transfer. Marking the last one settles the bill; "undo" right there takes
+ * that last mark back. Below, the table where tapping someone sets how much
+ * they put in, until the first payment is marked.
  */
 export const SettleScreen = ({
 	lang,
@@ -35,8 +45,12 @@ export const SettleScreen = ({
 		return <BillNotFound lang={lang} />;
 	}
 
+	const money = billMoney(bill, lang);
+	const split = getSplit(bill);
+	const isShort = split.missing > 0;
 	const isSettled = bill.settledAt !== undefined;
 	const params = { lang, billId: bill.id };
+
 	const footer = isSettled ? (
 		<>
 			<Button
@@ -74,6 +88,16 @@ export const SettleScreen = ({
 			}
 		>
 			<AppPageHeader
+				aside={
+					<p className="flex shrink-0 flex-col items-end text-right">
+						<span className="font-bold text-muted-foreground text-xs">
+							{messages.bills.billTotal}
+						</span>
+						<strong className="font-extrabold text-lg tabular-nums">
+							{money(billTotal(bill))}
+						</strong>
+					</p>
+				}
 				back={
 					<BackLink
 						label={messages.common.back}
@@ -88,24 +112,36 @@ export const SettleScreen = ({
 			<div className="flex flex-col gap-5">
 				<Kicker accent="cyan">{messages.bills.settleKicker}</Kicker>
 				<p aria-live="polite" className="text-muted-foreground">
-					{settleStatus({ bill, lang })}
+					{settleStatus({ bill, split, lang })}
 				</p>
 
-				<ol className="flex flex-col gap-2.5">
-					{getTransfers(bill).map((transfer) => (
-						<TransferCard
-							bill={bill}
-							isLocked={isSettled}
-							isPaid={bill.paidTransfers.includes(transfer.key)}
-							key={transfer.key}
-							lang={lang}
-							onToggle={() =>
-								update(togglePaid({ bill, key: transfer.key, now: Date.now() }))
-							}
-							transfer={transfer}
-						/>
-					))}
-				</ol>
+				{isShort ? (
+					<BudgetCounter
+						bill={bill}
+						budget={getBudget(bill, split)}
+						isAlert
+						lang={lang}
+					>
+						<p className="text-sm">{messages.bills.shortBody}</p>
+					</BudgetCounter>
+				) : (
+					<ol className="flex flex-col gap-2.5">
+						{groupByPayer(getTransfers(bill, split)).map((group) => (
+							<PayerCard
+								balance={balanceOf(split, group.fromId)}
+								bill={bill}
+								group={group}
+								key={group.fromId}
+								lang={lang}
+								onToggle={(transfer) =>
+									update(
+										togglePaid({ bill, key: transfer.key, now: Date.now() }),
+									)
+								}
+							/>
+						))}
+					</ol>
+				)}
 
 				{error ? (
 					<p className="font-bold text-destructive text-sm" role="alert">
@@ -113,7 +149,12 @@ export const SettleScreen = ({
 					</p>
 				) : null}
 
-				<BalancesTable bill={bill} lang={lang} />
+				<BalancesTable
+					bill={bill}
+					lang={lang}
+					onChange={update}
+					split={split}
+				/>
 			</div>
 		</AppShell>
 	);

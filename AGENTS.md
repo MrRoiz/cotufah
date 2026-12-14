@@ -65,7 +65,8 @@ handing work off.
 
 | Module | What its `test.ts` pins down |
 |---|---|
-| `bills/settlement/` | splits and leftovers, balances, greedy transfers, companions and covers, limits and extras (expected numbers from a separate reference implementation), random-bill invariants |
+| `bills/settlement/` | splits and leftovers, balances, greedy transfers, grouping them by payer, companions and covers, limits and extras (expected numbers from a separate reference implementation), random-bill invariants |
+| `bills/split-lines/` | the lines that explain a split: limits and extras, companions, why someone's part moved |
 | `bills/bill-edits/` | paid marks, settling, undo, reopen, the freeze once a payment is marked, limits and extras, ids, companions |
 | `bills/money/` | reading typed amounts (COP and USD), formatting, round trips |
 | `bills/share-bill/` | share-link round trips (limits and extras too), old links, QR size, rejecting broken or hostile links, dropping paid marks that match no transfer |
@@ -155,13 +156,15 @@ src/
 │  ├─ saved-bills.ts      # localStorage store (`app.bills`) + createBill
 │  ├─ share-bill/         # deflate + base64url share payload (+ test.ts)
 │  ├─ test-bill.ts        # test-only builder: bills written with names
+│  ├─ split-lines/        # the split's lines: limits and extras, companions, why a part moved (+ test.ts)
 │  ├─ people.ts           # findPerson (name + seat), billParticipants (people + companions), leftOutNames
 │  ├─ {bill-money,format-day,settle-status,split-summary,write-error}.ts
 │  ├─ components/{bill-card,bill-editor,bill-not-found,bills-empty,people-field}.tsx
 │  ├─ components/{person-chip,add-person-chip,person-sheet,companions-field,name-field}.tsx
 │  ├─ components/{expense-list,expense-card,expense-sheet,payers-field,participants-field}.tsx
 │  ├─ components/{adjust-fields,budget-counter}.tsx
-│  ├─ components/{transfer-card,balances-table,settled-bill,share-bill-button}.tsx
+│  ├─ components/{payer-card,payer-details,paid-button,paid-count,reason-line}.tsx
+│  ├─ components/{balances-table,balance-row,adjust-row,settled-bill,share-bill-button}.tsx
 │  ├─ hooks/{use-saved-bills,use-saved-bill,use-expense-draft,use-adjust-draft}.ts
 │  └─ screens/{bills-screen,bill-screen,settle-screen,bill-import-screen}.tsx
 ├─ landing/

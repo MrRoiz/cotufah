@@ -20,9 +20,11 @@ export const useSavedBill = ({
 	const [error, setError] = useState<string | null>(null);
 	const bill = bills.find((candidate) => candidate.id === billId);
 
-	const update = (next: Bill) => {
+	/** Whether it was written, so a screen only says "saved" when it was. */
+	const update = (next: Bill): boolean => {
 		const failure = save(next);
 		setError(failure ? writeError(failure, lang) : null);
+		return failure === null;
 	};
 
 	return { bill, update, error };

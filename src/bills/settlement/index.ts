@@ -6,7 +6,7 @@ import { billParticipants, type Participant } from "@/bills/people";
  * add up to `share - fairShare`. The other people are named by id, in people
  * order.
  */
-type Reason =
+export type Reason =
 	/** Their limit trimmed their part (negative). */
 	| { kind: "capOwn"; amount: number; limit: number }
 	/** What they put in on top (zero or more). `isPartial` when the others owed less. */
@@ -37,7 +37,7 @@ export type Balance = {
  * Everyone's balance, and what the limits could not cover. While `missing` is
  * above zero the parts don't add up to the bill, so nobody pays anybody yet.
  */
-type Split = { balances: Balance[]; missing: number };
+export type Split = { balances: Balance[]; missing: number };
 
 export type Transfer = {
 	fromId: string;
@@ -428,8 +428,10 @@ export type Budget = {
 	missing: number;
 };
 
-export const getBudget = (bill: Bill): Budget => {
-	const { balances, missing } = getSplit(bill);
+export const getBudget = (
+	bill: Bill,
+	{ balances, missing }: Split = getSplit(bill),
+): Budget => {
 	const heads = new Map(
 		balances.map((balance) => [balance.personId, balance.heads]),
 	);
@@ -502,11 +504,14 @@ const settleDebts = (balances: Balance[]): Transfer[] => {
 	return transfers;
 };
 
-/** None while the limits don't cover the bill: see `getSplit`. */
-export const getTransfers = (bill: Bill): Transfer[] => {
-	const { balances, missing } = getSplit(bill);
-	return missing > 0 ? [] : settleDebts(balances);
-};
+/**
+ * None while the limits don't cover the bill: see `getSplit`. A screen that
+ * already has the split passes it along.
+ */
+export const getTransfers = (
+	bill: Bill,
+	{ balances, missing }: Split = getSplit(bill),
+): Transfer[] => (missing > 0 ? [] : settleDebts(balances));
 
 /** Transfers nobody has marked as paid yet; none left settles the bill. */
 export const getPendingTransfers = (
@@ -514,3 +519,26 @@ export const getPendingTransfers = (
 	transfers: Transfer[] = getTransfers(bill),
 ): Transfer[] =>
 	transfers.filter((transfer) => !bill.paidTransfers.includes(transfer.key));
+
+/** One payer's transfers, in the order the settling made them. */
+export type PayerGroup = { fromId: string; transfers: Transfer[] };
+
+/** The transfers by who pays them: one card per payer. */
+export const groupByPayer = (transfers: Transfer[]): PayerGroup[] => {
+	const groups = new Map<string, PayerGroup>();
+	for (const transfer of transfers) {
+		const group = groups.get(transfer.fromId) ?? {
+			fromId: transfer.fromId,
+			transfers: [],
+		};
+		group.transfers.push(transfer);
+		groups.set(transfer.fromId, group);
+	}
+	return [...groups.values()];
+};
+
+/** Someone's line of the split, found by id rather than by seat. */
+export const balanceOf = (
+	{ balances }: Split,
+	personId: string,
+): Balance | undefined => balances.find((entry) => entry.personId === personId);

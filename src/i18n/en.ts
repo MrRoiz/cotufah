@@ -292,7 +292,8 @@ export const en = {
 		adjustExtra: "Puts in more",
 		adjustCap: "Has a limit",
 		adjustFairBody: "Their part, like everyone.",
-		adjustExtraBody: "Puts in more, and the others owe less.",
+		adjustExtraBody:
+			"Puts in on top of their fair part, and the others owe less.",
 		adjustCapBody: "Puts in up to a cap; the others cover the rest.",
 		adjustNow: "Their part now: {amount}",
 		adjustNoChange: "No changes",
@@ -329,8 +330,9 @@ export const en = {
 		billTotal: "Bill total",
 		shareInstead: "Their part is {now} instead of {fair}",
 		reasonCapOwn: "Their limit is {amount}",
-		reasonExtraOwn: "Puts in more",
-		reasonExtraPartial: "Puts in more (all that was left)",
+		reasonExtraOwn: "Puts in more, on top of their fair part",
+		reasonExtraPartial:
+			"Puts in more, on top of their fair part (all that was left)",
 		reasonCapOthers: "For {names}'s limit",
 		reasonExtraOthers: {
 			one: "Because {names} puts in more",

@@ -74,7 +74,7 @@ describe("reasonText: why someone's part moved", () => {
 			`Su límite es ${pesos(20_000)}`,
 		]);
 		expect(lines("Beto", "es")).toEqual([
-			"Pone de más",
+			"Pone de más, encima de lo justo",
 			"Por el límite de Ana",
 		]);
 	});

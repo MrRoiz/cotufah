@@ -5,6 +5,7 @@ import {
 	addPerson,
 	findInExpense,
 	isBillFull,
+	isFrozen,
 	isNameTaken,
 	newExpenseId,
 	removeCompanion,
@@ -13,6 +14,7 @@ import {
 	renamePerson,
 	reopenBill,
 	saveExpense,
+	setAdjust,
 	togglePaid,
 	undoLastPaid,
 } from "@/bills/bill-edits";
@@ -123,63 +125,63 @@ describe("paid marks and settling", () => {
 	});
 });
 
-describe("editing expenses after paying", () => {
-	it("changing one expense drops only the marks it made stale", () => {
-		const bill = twoDebts();
-		const lunch = keyOf(bill, "Beto → Ana 50000");
-		const taxi = keyOf(bill, "Dani → Caro 30000");
-		const marked = togglePaid({
-			bill: togglePaid({ bill, key: lunch, now: NOW }),
-			key: taxi,
-			now: NOW,
-		});
-		const taxiExpense = marked.expenses[1];
-		if (!taxiExpense) {
+describe("a paid mark freezes the split", () => {
+	const marked = (): Bill => {
+		const bill = addCompanion({ bill: twoDebts(), hostId: "p2", name: "Nena" });
+		return togglePaid({ bill, key: keyOf(bill, "Beto → Ana 50000"), now: NOW });
+	};
+
+	it("every edit that moves money keeps the bill as it is", () => {
+		const bill = marked();
+		const lunch = bill.expenses[0];
+		if (!lunch) {
 			throw new Error("fixture has two expenses");
 		}
-
-		const edited = saveExpense(reopenBill(marked), {
-			...taxiExpense,
-			payments: [{ personId: "p3", amount: 80_000 }],
-		});
-
-		expect(describeTransfers(edited, getTransfers(edited))).toEqual([
-			"Beto → Ana 50000",
-			"Dani → Caro 40000",
-		]);
-		expect(edited.paidTransfers).toEqual([lunch]);
-	});
-
-	it("an edit that brings a transfer back to the same amount keeps its mark", () => {
-		const bill = twoDebts();
-		const lunch = keyOf(bill, "Beto → Ana 50000");
-		const marked = togglePaid({ bill, key: lunch, now: NOW });
-		const lunchExpense = marked.expenses[0];
-		if (!lunchExpense) {
-			throw new Error("fixture has two expenses");
+		expect(isFrozen(bill)).toBe(true);
+		const edits: Bill[] = [
+			saveExpense(bill, {
+				...lunch,
+				payments: [{ personId: "p1", amount: 1 }],
+			}),
+			saveExpense(bill, { ...lunch, id: newExpenseId(bill) }),
+			removeExpense(bill, "e1"),
+			addPerson(bill, "Eli"),
+			removePerson(bill, "p4"),
+			addCompanion({ bill, hostId: "p2", name: "Lulú" }),
+			removeCompanion(bill, "c1"),
+			setAdjust({ bill, personId: "p2", adjust: { mode: "cap", amount: 1 } }),
+		];
+		for (const edited of edits) {
+			expect(edited).toBe(bill);
 		}
-
-		const renamed = saveExpense(marked, {
-			...lunchExpense,
-			name: "Corrientazo",
-		});
-		expect(renamed.paidTransfers).toEqual([lunch]);
 	});
 
-	it("removing the only expense clears every mark", () => {
-		const bill = testBill({
-			people: ["Ana", "Beto"],
-			expenses: [{ name: "Pizza", paid: { Ana: 40_000 } }],
+	it("names can still change", () => {
+		const bill = renamePerson({
+			bill: marked(),
+			personId: "p2",
+			name: "Betico",
 		});
-		const marked = togglePaid({
+		expect(bill.people[1]?.name).toBe("Betico");
+		expect(bill.paidTransfers).toHaveLength(1);
+	});
+
+	it("unmarking every payment opens it again", () => {
+		const bill = marked();
+		const open = togglePaid({
 			bill,
-			key: keyOf(bill, "Beto → Ana 20000"),
+			key: bill.paidTransfers[0] ?? "",
 			now: NOW,
 		});
+		expect(isFrozen(open)).toBe(false);
+		expect(removeExpense(open, "e1").expenses).toHaveLength(1);
+	});
 
-		const emptied = removeExpense(reopenBill(marked), "e1");
-		expect(emptied.paidTransfers).toEqual([]);
-		expect(getTransfers(emptied)).toEqual([]);
+	it("a reopened bill stays frozen until its marks are taken back", () => {
+		const reopened = reopenBill(payAll(twoDebts()));
+		expect(reopened.settledAt).toBeUndefined();
+		expect(isFrozen(reopened)).toBe(true);
+		expect(addPerson(reopened, "Eli")).toBe(reopened);
 	});
 
 	it("a new expense gets the next free id, never a used one", () => {
@@ -303,40 +305,71 @@ describe("companions", () => {
 		expect(bill.people).toEqual([{ id: "p1", name: "Ana", companions: [] }]);
 		expect(isNameTaken(bill, "Laura")).toBe(false);
 	});
+});
 
-	it("adding one leaves the expenses, and their paid marks, alone", () => {
-		const paid = togglePaid({
-			bill: twoDebts(),
-			key: keyOf(twoDebts(), "Beto → Ana 50000"),
-			now: NOW,
+describe("limits and extras", () => {
+	const four = () =>
+		testBill({
+			people: ["Ana", "Beto", "Caro", "Oscar"],
+			expenses: [
+				{ name: "Restaurante", paid: { Ana: 240_000 } },
+				{ name: "Bar", paid: { Beto: 120_000 } },
+			],
 		});
-		const bill = addCompanion({ bill: paid, hostId: "p2", name: "Nena" });
 
-		expect(bill.expenses).toEqual(paid.expenses);
-		expect(bill.paidTransfers).toEqual(paid.paidTransfers);
+	it("setAdjust sets, changes and clears what someone puts in", () => {
+		const capped = setAdjust({
+			bill: four(),
+			personId: "p3",
+			adjust: { mode: "cap", amount: 60_000 },
+		});
+		expect(capped.people[2]?.adjust).toEqual({ mode: "cap", amount: 60_000 });
+		const extra = setAdjust({
+			bill: capped,
+			personId: "p3",
+			adjust: { mode: "extra", amount: 5_000 },
+		});
+		expect(extra.people[2]?.adjust).toEqual({ mode: "extra", amount: 5_000 });
+		const fair = setAdjust({ bill: extra, personId: "p3", adjust: undefined });
+		expect(fair.people[2]).toEqual({ id: "p3", name: "Caro", companions: [] });
+		const zero = setAdjust({
+			bill: extra,
+			personId: "p3",
+			adjust: { mode: "cap", amount: 0 },
+		});
+		expect(zero.people[2]?.adjust).toBeUndefined();
+		// Whatever is set, the bill is still one the app can store.
+		expect(billSchema.safeParse(extra).success).toBe(true);
 	});
 
-	it("joining an expense later drops the paid marks it changes", () => {
-		const paid = togglePaid({
-			bill: twoDebts(),
-			key: keyOf(twoDebts(), "Beto → Ana 50000"),
-			now: NOW,
+	it("removing someone takes what they put in with them", () => {
+		// Oscar joined nothing but put in more: without him, it's the fair split.
+		const restaurante = {
+			name: "Restaurante",
+			paid: { Ana: 240_000 },
+			among: ["Ana", "Beto", "Caro"],
+		};
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro", "Oscar"],
+			adjust: { Oscar: { extra: 30_000 } },
+			expenses: [restaurante],
 		});
-		const withNena = addCompanion({ bill: paid, hostId: "p2", name: "Nena" });
-		const lunch = withNena.expenses[0];
-		if (!lunch) {
-			throw new Error("no lunch");
-		}
-
-		// Nena joins lunch: Beto now owes his part and hers.
-		const bill = saveExpense(withNena, {
-			...lunch,
-			participantIds: [...lunch.participantIds, "c1"],
+		const fair = testBill({
+			people: ["Ana", "Beto", "Caro"],
+			expenses: [restaurante],
 		});
+		const transfersOf = (of: Bill) => describeTransfers(of, getTransfers(of));
+		expect(transfersOf(bill)).not.toEqual(transfersOf(fair));
+		expect(transfersOf(removePerson(bill, "p4"))).toEqual(transfersOf(fair));
+	});
 
-		expect(describeTransfers(bill, getTransfers(bill))).toContain(
-			"Beto → Ana 66666",
-		);
-		expect(bill.paidTransfers).toEqual([]);
+	it("a bill whose limits don't add up has nothing to pay and never settles", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto"],
+			adjust: { Ana: { cap: 1_000 }, Beto: { cap: 1_000 } },
+			expenses: [{ name: "Pizza", paid: { Ana: 40_000 } }],
+		});
+		expect(getTransfers(bill)).toEqual([]);
+		expect(payAll(bill).settledAt).toBeUndefined();
 	});
 });

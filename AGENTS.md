@@ -66,7 +66,7 @@ handing work off.
 | Module | What its `test.ts` pins down |
 |---|---|
 | `bills/settlement/` | splits and leftovers, balances, greedy transfers, companions and covers, limits and extras (expected numbers from a separate reference implementation), random-bill invariants |
-| `bills/bill-edits/` | paid marks, settling, undo, reopen, stale marks after an edit, ids, companions |
+| `bills/bill-edits/` | paid marks, settling, undo, reopen, the freeze once a payment is marked, limits and extras, ids, companions |
 | `bills/money/` | reading typed amounts (COP and USD), formatting, round trips |
 | `bills/share-bill/` | share-link round trips, QR size, rejecting broken or hostile links |
 
@@ -312,9 +312,11 @@ its limit is trimmed and the rest is spread per head over the people without one
 over the limited ones up to their limits; what still doesn't fit is missing, and a short bill
 has no transfers). Extras come next, per head over the others, never below zero. Every part
 carries the reasons that moved it from the fair one (`getSplit`). Settling is
-greedy (biggest debtor pays biggest creditor). A paid mark is keyed by `from>to:amount`, so an
-edit that changes the transfers drops the stale marks. Marking the last transfer sets
-`settledAt` and the bill becomes read-only until "Reabrir". Every edit saves immediately. A
+greedy (biggest debtor pays biggest creditor). A paid mark is keyed by `from>to:amount`, and the
+first one freezes the split: every edit that would move money (expenses, people, companions,
+limits and extras) returns the bill unchanged until every mark is taken back (`isFrozen`);
+names can still change. Marking the last transfer sets `settledAt`, and a short bill never
+settles. Every edit saves immediately. A
 bill is shared like a deck: the whole bill inside `/bills/import?d=<deflate-raw + base64url>`.
 
 Custom decks are the one exception to the server path: they live in

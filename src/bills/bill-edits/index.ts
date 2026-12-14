@@ -1,4 +1,5 @@
 import {
+	type Adjust,
 	type Bill,
 	type Companion,
 	type Expense,
@@ -21,18 +22,17 @@ const nextId = (prefix: string, taken: { id: string }[]): string => {
 };
 
 /**
- * A "paid" mark belongs to one exact transfer. When an edit changes the
- * transfers, the marks for the ones that no longer exist go with them.
+ * Once anyone has marked a payment, the split is frozen: no change to the
+ * expenses, the people, their companions or what anyone puts in, so nobody
+ * ends up having paid something other than what they owe. Names can still
+ * change. Unmarking every payment opens it again.
  */
-const keepCurrentPaidMarks = (bill: Bill): Bill => {
-	const currentKeys = new Set(
-		getTransfers(bill).map((transfer) => transfer.key),
-	);
-	return {
-		...bill,
-		paidTransfers: bill.paidTransfers.filter((key) => currentKeys.has(key)),
-	};
-};
+export const isFrozen = (bill: Bill): boolean =>
+	bill.paidTransfers.length > 0 || bill.settledAt !== undefined;
+
+/** Runs an edit that changes the split, or keeps the bill as it is. */
+const unlessFrozen = (bill: Bill, edit: () => Bill): Bill =>
+	isFrozen(bill) ? bill : edit();
 
 export const renameBill = (bill: Bill, name: string): Bill => ({
 	...bill,
@@ -54,10 +54,15 @@ export const isNameTaken = (bill: Bill, name: string): boolean => {
 export const isBillFull = (bill: Bill): boolean =>
 	billParticipants(bill).length >= MAX_PEOPLE;
 
-export const addPerson = (bill: Bill, name: string): Bill => {
-	const person: Person = { id: nextId("p", bill.people), name, companions: [] };
-	return { ...bill, people: [...bill.people, person] };
-};
+export const addPerson = (bill: Bill, name: string): Bill =>
+	unlessFrozen(bill, () => {
+		const person: Person = {
+			id: nextId("p", bill.people),
+			name,
+			companions: [],
+		};
+		return { ...bill, people: [...bill.people, person] };
+	});
 
 export const renamePerson = ({
 	bill,
@@ -86,18 +91,19 @@ export const addCompanion = ({
 	bill: Bill;
 	hostId: string;
 	name: string;
-}): Bill => {
-	const companions = bill.people.flatMap((person) => person.companions);
-	const companion: Companion = { id: nextId("c", companions), name };
-	return {
-		...bill,
-		people: bill.people.map((person) =>
-			person.id === hostId
-				? { ...person, companions: [...person.companions, companion] }
-				: person,
-		),
-	};
-};
+}): Bill =>
+	unlessFrozen(bill, () => {
+		const companions = bill.people.flatMap((person) => person.companions);
+		const companion: Companion = { id: nextId("c", companions), name };
+		return {
+			...bill,
+			people: bill.people.map((person) =>
+				person.id === hostId
+					? { ...person, companions: [...person.companions, companion] }
+					: person,
+			),
+		};
+	});
 
 /**
  * Who keeps someone in the bill: the name of the first of them or their
@@ -122,40 +128,69 @@ export const findInExpense = (
 	return blocking?.name ?? null;
 };
 
-/** Their companions leave with them. */
-export const removePerson = (bill: Bill, personId: string): Bill => ({
-	...bill,
-	people: bill.people.filter((person) => person.id !== personId),
-});
+/** Their companions, and what they put in, leave with them. */
+export const removePerson = (bill: Bill, personId: string): Bill =>
+	unlessFrozen(bill, () => ({
+		...bill,
+		people: bill.people.filter((person) => person.id !== personId),
+	}));
 
-export const removeCompanion = (bill: Bill, companionId: string): Bill => ({
-	...bill,
-	people: bill.people.map((person) => ({
-		...person,
-		companions: person.companions.filter(
-			(companion) => companion.id !== companionId,
-		),
-	})),
-});
+export const removeCompanion = (bill: Bill, companionId: string): Bill =>
+	unlessFrozen(bill, () => ({
+		...bill,
+		people: bill.people.map((person) => ({
+			...person,
+			companions: person.companions.filter(
+				(companion) => companion.id !== companionId,
+			),
+		})),
+	}));
+
+/**
+ * "Lo justo" (`undefined`), "Pone más" or "Tiene límite". A zero amount is
+ * "Lo justo" too.
+ */
+export const setAdjust = ({
+	bill,
+	personId,
+	adjust,
+}: {
+	bill: Bill;
+	personId: string;
+	adjust: Adjust | undefined;
+}): Bill =>
+	unlessFrozen(bill, () => ({
+		...bill,
+		people: bill.people.map((person) => {
+			if (person.id !== personId) {
+				return person;
+			}
+			const { adjust: _previous, ...rest } = person;
+			return adjust && adjust.amount > 0 ? { ...rest, adjust } : rest;
+		}),
+	}));
 
 export const newExpenseId = (bill: Bill): string => nextId("e", bill.expenses);
 
 /** Adds the expense, or replaces the one with the same id. */
-export const saveExpense = (bill: Bill, expense: Expense): Bill => {
-	const exists = bill.expenses.some((candidate) => candidate.id === expense.id);
-	const expenses = exists
-		? bill.expenses.map((candidate) =>
-				candidate.id === expense.id ? expense : candidate,
-			)
-		: [...bill.expenses, expense];
-	return keepCurrentPaidMarks({ ...bill, expenses });
-};
+export const saveExpense = (bill: Bill, expense: Expense): Bill =>
+	unlessFrozen(bill, () => {
+		const exists = bill.expenses.some(
+			(candidate) => candidate.id === expense.id,
+		);
+		const expenses = exists
+			? bill.expenses.map((candidate) =>
+					candidate.id === expense.id ? expense : candidate,
+				)
+			: [...bill.expenses, expense];
+		return { ...bill, expenses };
+	});
 
 export const removeExpense = (bill: Bill, expenseId: string): Bill =>
-	keepCurrentPaidMarks({
+	unlessFrozen(bill, () => ({
 		...bill,
 		expenses: bill.expenses.filter((expense) => expense.id !== expenseId),
-	});
+	}));
 
 /**
  * Marks or unmarks one transfer as paid. Paying the last pending one settles
@@ -183,7 +218,10 @@ export const togglePaid = ({
 	return { ...next, settledAt: isEveryonePaid ? now : undefined };
 };
 
-/** Editable again; the paid marks stay until an edit changes their transfers. */
+/**
+ * Out of "settled"; the split stays frozen until its paid marks are taken
+ * back too.
+ */
 export const reopenBill = (bill: Bill): Bill => ({
 	...bill,
 	settledAt: undefined,

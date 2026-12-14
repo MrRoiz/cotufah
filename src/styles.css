@@ -3,6 +3,10 @@
 @import "@fontsource-variable/bricolage-grotesque";
 
 @custom-variant dark (&:is(.dark *));
+/* The shadcn registry writes `data-open:`/`data-closed:` (Base UI's attributes);
+   our primitives are Radix, which sets `data-state` instead. */
+@custom-variant data-open (&[data-state="open"]);
+@custom-variant data-closed (&[data-state="closed"]);
 
 /* ---------------------------------------------------------------------------
    Design tokens — two modes, one accent set.

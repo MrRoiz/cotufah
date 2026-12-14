@@ -378,6 +378,7 @@ export const es: Messages = {
 		budgetExpenseShort:
 			"Con este gasto no alcanza. Igual lo puedes guardar: alguien tendrá que subir su límite o pasarse a «Lo justo» en «Así quedan».",
 		frozenSummary: "{total} en total · {done} de {count} pagos hechos",
+		shortSummary: "{total} en total · faltan {missing}",
 	},
 	home: {
 		kicker: "Pa' tu parche",

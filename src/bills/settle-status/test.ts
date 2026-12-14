@@ -28,6 +28,17 @@ describe("settleLine: the line under the settle button", () => {
 		);
 	});
 
+	it("says how much is short when the limits don't cover the bill", () => {
+		const short = testBill({
+			people: ["Ana", "Beto"],
+			expenses: [{ name: "Cena", paid: { Ana: 100_000 } }],
+			adjust: { Ana: { cap: 40_000 }, Beto: { cap: 30_000 } },
+		});
+		expect(settleLine({ bill: short, lang: "es" })).toBe(
+			`${pesos(100_000)} en total · faltan ${pesos(30_000)}`,
+		);
+	});
+
 	it("says there is nothing yet without expenses", () => {
 		const empty = testBill({ people: ["Ana", "Beto"] });
 		expect(settleLine({ bill: empty, lang: "en" })).toBe(

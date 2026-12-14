@@ -46,8 +46,9 @@ export const settleStatus = ({
 };
 
 /**
- * Under the bill's settle button: the total and the transfers, or how many
- * payments are made once the first is marked.
+ * Under the bill's settle button: the total and the transfers, how much the
+ * limits leave uncovered (there are no transfers then), or how many payments
+ * are made once the first is marked.
  */
 export const settleLine = ({
 	bill,
@@ -63,7 +64,14 @@ export const settleLine = ({
 	if (bill.expenses.length === 0) {
 		return messages.bills.nothingToSettle;
 	}
-	const total = billMoney(bill, lang)(billTotal(bill));
+	const money = billMoney(bill, lang);
+	const total = money(billTotal(bill));
+	if (split.missing > 0) {
+		return interpolate(messages.bills.shortSummary, {
+			total,
+			missing: money(split.missing),
+		});
+	}
 	const transfers = getTransfers(bill, split);
 	if (isFrozen(bill)) {
 		return interpolate(messages.bills.frozenSummary, {

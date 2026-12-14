@@ -370,6 +370,7 @@ export const en = {
 		budgetExpenseShort:
 			"With this expense it doesn't add up. You can still save it: someone will have to raise their limit or switch to “Fair share” in “Here is how it ends”.",
 		frozenSummary: "{total} in total · {done} of {count} payments made",
+		shortSummary: "{total} in total · {missing} short",
 	},
 	home: {
 		kicker: "For your crew",

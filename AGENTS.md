@@ -67,7 +67,7 @@ handing work off.
 |---|---|
 | `bills/settlement/` | splits and leftovers, balances, greedy transfers, grouping them by payer, companions and covers, limits and extras (expected numbers from a separate reference implementation), random-bill invariants |
 | `bills/split-lines/` | the lines that explain a split: limits and extras, companions, why someone's part moved |
-| `bills/settle-status/` | the line under the settle button: transfers, what the limits leave short, then payments made once the split is frozen |
+| `bills/settle-status/` | the line under the settle button: transfers, what the limits leave short, then payments made once the split is frozen; the status line for a bill with every payment marked but still open |
 | `bills/bill-edits/` | paid marks and which taps ask first, settling, undo, the freeze once a payment is marked, limits and extras, ids, companions |
 | `bills/money/` | reading typed amounts (COP and USD), formatting, round trips |
 | `bills/share-bill/` | share-link round trips (limits and extras too), old links, QR size, rejecting broken or hostile links, dropping paid marks that match no transfer |

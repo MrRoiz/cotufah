@@ -49,6 +49,9 @@ describe("companionsLine: whose part a host pays", () => {
 		expect(companionsLine({ names: ["Nena", "Tato"], lang: "es" })).toBe(
 			"Con la parte de Nena y Tato",
 		);
+		expect(
+			companionsLine({ names: ["Nena", "Tato", "Lulú"], lang: "es" }),
+		).toBe("Con la parte de Nena, Tato y Lulú");
 	});
 
 	it("shortens four or more to two names and a count", () => {
@@ -59,11 +62,11 @@ describe("companionsLine: whose part a host pays", () => {
 });
 
 describe("reasonText: why someone's part moved", () => {
-	const lines = (name: string, lang: "es" | "en") => {
-		const index = bill.people.findIndex((person) => person.name === name);
+	const lines = (name: string, lang: "es" | "en", of = bill) => {
+		const index = of.people.findIndex((person) => person.name === name);
 		return (
-			getSplit(bill).balances[index]?.reasons.map((reason) =>
-				reasonText({ bill, reason, lang }),
+			getSplit(of).balances[index]?.reasons.map((reason) =>
+				reasonText({ bill: of, reason, lang }),
 			) ?? []
 		);
 	};
@@ -87,6 +90,28 @@ describe("reasonText: why someone's part moved", () => {
 		expect(lines("Caro", "en")).toEqual([
 			"Because Beto puts in more",
 			"For Ana's limit",
+		]);
+	});
+
+	it("a limit says the limit, not how much it took off", () => {
+		const capped = testBill({
+			people: ["Ana", "Beto"],
+			expenses: [{ name: "Cena", paid: { Beto: 100_000 } }],
+			adjust: { Ana: { cap: 30_000 } },
+		});
+		expect(lines("Ana", "es", capped)).toEqual([
+			`Su límite es ${pesos(30_000)}`,
+		]);
+	});
+
+	it("several people putting in more read as a plural", () => {
+		const givers = testBill({
+			people: ["Ana", "Beto", "Caro"],
+			expenses: [{ name: "Cena", paid: { Caro: 90_000 } }],
+			adjust: { Ana: { extra: 10_000 }, Beto: { extra: 10_000 } },
+		});
+		expect(lines("Caro", "es", givers)).toEqual([
+			"Porque Ana y Beto ponen de más",
 		]);
 	});
 });

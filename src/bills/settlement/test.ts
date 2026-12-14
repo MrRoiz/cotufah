@@ -277,6 +277,17 @@ describe("getTransfers: tricky bills", () => {
 
 		expect(getTransfers(build())).toEqual(getTransfers(build()));
 	});
+
+	it("people owed the same amount are paid in the bill's people order", () => {
+		const bill = testBill({
+			people: crew,
+			expenses: [{ name: "Empate", paid: { Ana: 50_000, Beto: 50_000 } }],
+		});
+		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+			"Caro → Ana 25000",
+			"Dani → Beto 25000",
+		]);
+	});
 });
 
 /** Small seeded generator: a failing random bill can be replayed. */
@@ -1219,6 +1230,44 @@ describe("limits and extras: nights from the design and mixed bills", () => {
 		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
 			"Beto → Ana 25000",
 		]);
+	});
+
+	it("a limit with exactly one peso of room left still takes it", () => {
+		// Caro's limit leaves 20.000, poured over all three: Ana takes 6.667 and
+		// has exactly one peso of room left, which the second round must use.
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro"],
+			adjust: {
+				Ana: { cap: 36_668 },
+				Beto: { cap: 35_000 },
+				Caro: { cap: 10_000 },
+			},
+			expenses: [{ name: "Cena", paid: { Ana: 90_000 } }],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 8_332,
+			people: {
+				Ana: "36668 = 30000 +6668 capOthers (Caro)",
+				Beto: "35000 = 30000 +5000 capOthers (Caro)",
+				Caro: "10000 = 30000 -20000 capOwn",
+			},
+		});
+	});
+
+	it("a part exactly at its limit is not trimmed, so nobody names it", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro"],
+			adjust: { Ana: { cap: 30_000 }, Beto: { cap: 20_000 } },
+			expenses: [{ name: "Cena", paid: { Caro: 90_000 } }],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "30000 = 30000",
+				Beto: "20000 = 30000 -10000 capOwn",
+				Caro: "40000 = 30000 +10000 capOthers (Beto)",
+			},
+		});
 	});
 
 	it("someone who joined nothing owes only their own extra", () => {

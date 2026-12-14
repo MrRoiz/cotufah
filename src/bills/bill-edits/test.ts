@@ -229,6 +229,18 @@ describe("people", () => {
 		});
 	});
 
+	it("ids that don't end in a number don't stop the count", () => {
+		// A bill from elsewhere can carry any id the contract allows.
+		const base = testBill({ people: ["Ana", "Beto"] });
+		const bill = billSchema.parse({
+			...base,
+			people: base.people.map((person) =>
+				person.id === "p1" ? { ...person, id: "ana" } : person,
+			),
+		});
+		expect(addPerson(bill, "Eva").people.at(-1)?.id).toBe("p3");
+	});
+
 	it("someone who only paid is still part of an expense", () => {
 		const bill = testBill({
 			people: ["Ana", "Beto", "Caro"],
@@ -428,6 +440,16 @@ describe("limits and extras", () => {
 				bill: short,
 				personId: "p1",
 				adjust: { mode: "cap", amount: 20_000 },
+			}),
+		).toBeNull();
+	});
+
+	it("an amount of exactly MAX_AMOUNT still saves", () => {
+		expect(
+			adjustProblem({
+				bill: four(),
+				personId: "p3",
+				adjust: { mode: "cap", amount: MAX_AMOUNT },
 			}),
 		).toBeNull();
 	});

@@ -109,6 +109,8 @@ describe("formatTypedAmount", () => {
 		["1250.", "USD", "en", "1,250."],
 		[".5", "USD", "en", "0.5"],
 		["1250.555", "USD", "en", "1,250.55"],
+		// Past 15 digits a number stops being exact, so typing stops there.
+		["1234567890123456789", "COP", "es", "123.456.789.012.345"],
 		["1250,50", "USD", "es", "1.250,50"],
 		["12.5", "USD", "es", "125"],
 	] as const)("%j in %s (%s) shows as %j", (text, currency, locale, shown) => {

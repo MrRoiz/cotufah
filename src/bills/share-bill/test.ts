@@ -129,6 +129,18 @@ describe("share links", () => {
 		expect(await decodeBill(await handMadeLink(validPayload))).not.toBeNull();
 	});
 
+	it("rejects a link too long to be ours, even one that would decode", async () => {
+		// Unknown keys are dropped by the schema, and these digits barely compress.
+		const noise = Array.from({ length: MAX_SHARE_PAYLOAD }, (_, index) =>
+			((index * 7_919) % 9_973).toString(36),
+		).join("");
+		const short = await handMadeLink({ ...validPayload, noise: "x" });
+		const long = await handMadeLink({ ...validPayload, noise });
+		expect(await decodeBill(short)).not.toBeNull();
+		expect(long.length).toBeGreaterThan(MAX_SHARE_PAYLOAD);
+		expect(await decodeBill(long)).toBeNull();
+	});
+
 	it.each([
 		["empty", ""],
 		["not base64", "!!!***"],

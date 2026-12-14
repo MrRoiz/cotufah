@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { togglePaid } from "@/bills/bill-edits";
 import { billMoney } from "@/bills/bill-money";
-import { settleLine } from "@/bills/settle-status";
-import { getTransfers } from "@/bills/settlement";
-import { testBill } from "@/bills/test-bill";
+import { settleLine, settleStatus } from "@/bills/settle-status";
+import { getSplit, getTransfers } from "@/bills/settlement";
+import { payEveryTransfer, testBill } from "@/bills/test-bill";
 import { getMessages } from "@/i18n";
 
 const bill = testBill({
@@ -44,5 +44,15 @@ describe("settleLine: the line under the settle button", () => {
 		expect(settleLine({ bill: empty, lang: "en" })).toBe(
 			getMessages("en").bills.nothingToSettle,
 		);
+	});
+});
+
+describe("settleStatus: where the settling stands", () => {
+	it("a bill with every payment marked but still open says so", () => {
+		// Bills reopened by an older version can be in this state.
+		const reopened = { ...payEveryTransfer(bill, 1), settledAt: undefined };
+		expect(
+			settleStatus({ bill: reopened, split: getSplit(reopened), lang: "es" }),
+		).toBe(getMessages("es").bills.allMarked);
 	});
 });

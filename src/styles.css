@@ -143,6 +143,32 @@
 	--text-display--line-height: 0.95;
 	--text-display--letter-spacing: -0.03em;
 	--text-display--font-weight: 800;
+
+	/* The navigation bar: eases most of the way fast, then crawls until the
+	   screen arrives; on arrival it snaps full and fades. */
+	--animate-navigation-grow: navigation-grow 8s cubic-bezier(0.1, 0.6, 0.3, 1)
+		forwards;
+	--animate-navigation-done: navigation-done 300ms ease-out forwards;
+
+	@keyframes navigation-grow {
+		from {
+			transform: scaleX(0);
+		}
+		to {
+			transform: scaleX(0.9);
+		}
+	}
+
+	@keyframes navigation-done {
+		from {
+			transform: scaleX(1);
+			opacity: 1;
+		}
+		to {
+			transform: scaleX(1);
+			opacity: 0;
+		}
+	}
 }
 
 @utility shadow-sticker {

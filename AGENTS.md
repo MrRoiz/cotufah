@@ -184,7 +184,7 @@ src/
 │                         #  player-avatar, player-chip, card-menu, share-link-sheet,
 │                         #  share-actions, share-steps, use-share-import, use-armed-confirm)
 ├─ providers/{query,theme}-provider.tsx
-├─ layout/{app-shell,bottom-nav,phone-gate}.tsx   # bottom nav: games, bills, decks, settings tabs
+├─ layout/{app-shell,bottom-nav,phone-gate,navigation-progress}.tsx   # bottom nav: games, bills, decks, settings tabs
 ├─ config/{app,games,seo,site,version}.ts
 ├─ i18n/{en,es,index}.ts
 ├─ data/{spy,charades,packs}/  # server-only word banks — the client-bundle
@@ -370,7 +370,9 @@ Screens are static until a round starts. The games list does **no** network work
 round fetches exactly `count` words for that game + locale, never the whole deck and never
 a deck id. Client fetches use **TanStack Query** so a screen can show its own `isPending`
 state (a spinner rendered while `isPending`) instead of blocking navigation on a loader.
-The router has no pending config: screens own their own loading UI.
+The router has no pending config: screens own their own loading UI. The one app-wide cue is
+`layout/navigation-progress.tsx`, a thin bar mounted in `__root.tsx` that shows only when a
+navigation outlasts 150ms.
 
 Game state lives in **validated search params** (`category`, `players`, `spies`, `duration`). No seed: words (and later roles) are picked once when the round starts, so a
 reload starts a fresh round — that is the intended behaviour, not a bug. Play routes are

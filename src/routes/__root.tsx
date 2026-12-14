@@ -4,6 +4,7 @@ import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { lazy, Suspense } from "react";
 import { app } from "@/config/app";
 import { getMessages, localeFromPath } from "@/i18n";
+import { NavigationProgress } from "@/layout/navigation-progress";
 import { QueryProvider } from "@/providers/query-provider";
 import { ThemeProvider } from "@/providers/theme-provider";
 import appCss from "@/styles.css?url";
@@ -24,6 +25,7 @@ const RootDocument = ({ children }: { children: React.ReactNode }) => {
 			<body>
 				<ThemeProvider>
 					<QueryProvider>
+						<NavigationProgress />
 						{children}
 						<Suspense fallback={null}>
 							<Toaster closeLabel={getMessages(locale).common.closeNotice} />

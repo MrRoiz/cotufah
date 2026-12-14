@@ -1,18 +1,19 @@
-import { SlidersHorizontalIcon } from "lucide-react";
+import { ChevronDownIcon } from "lucide-react";
 
 import { billMoney } from "@/bills/bill-money";
+import { BalanceBreakdown } from "@/bills/components/balance-breakdown";
 import type { Bill, Person } from "@/bills/contract";
 import { coveredNames } from "@/bills/people";
-import type { Balance } from "@/bills/settlement";
+import type { Balance, Transfer } from "@/bills/settlement";
 import { adjustLine, companionsLine } from "@/bills/split-lines";
 import type { Locale } from "@/config/app";
-import { getMessages, interpolate } from "@/i18n";
+import { getMessages } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 /**
  * One person's row: their name with what they put in, their companions or
- * "no entró" under it, then paid, part and balance. While the split can still
- * change the name is a button, marked with sliders, that opens their sheet.
+ * "no entró" under it, then paid, part and balance. The name opens and
+ * closes their breakdown in a row of its own underneath.
  */
 export const BalanceRow = ({
 	bill,
@@ -20,7 +21,10 @@ export const BalanceRow = ({
 	balance,
 	lang,
 	isShort,
-	onOpen,
+	transfers,
+	isOpen,
+	onToggle,
+	onAdjust,
 }: {
 	bill: Bill;
 	person: Person;
@@ -28,8 +32,11 @@ export const BalanceRow = ({
 	lang: Locale;
 	/** No balances while the limits don't cover the bill. */
 	isShort: boolean;
+	transfers: Transfer[];
+	isOpen: boolean;
+	onToggle: () => void;
 	/** Opens their sheet; nothing to open once the split is frozen. */
-	onOpen: (() => void) | undefined;
+	onAdjust: (() => void) | undefined;
 }) => {
 	const messages = getMessages(lang);
 	const money = billMoney(bill, lang);
@@ -53,51 +60,69 @@ export const BalanceRow = ({
 		</>
 	);
 
+	const breakdownId = `breakdown-${person.id}`;
+
 	return (
-		<tr className="border-border border-t-2">
-			<th className="py-1 pr-2 text-left font-normal" scope="row">
-				{onOpen === undefined ? (
-					<span className="block py-1">{name}</span>
-				) : (
+		<>
+			<tr className="border-border border-t-2">
+				<th className="py-1 pr-2 text-left font-normal" scope="row">
 					<button
-						aria-haspopup="dialog"
-						aria-label={interpolate(messages.bills.openAdjust, {
-							name: person.name,
-						})}
-						className="flex min-h-11 w-full items-center gap-1.5 text-left"
-						onClick={onOpen}
+						aria-controls={isOpen ? breakdownId : undefined}
+						aria-expanded={isOpen}
+						className="flex min-h-11 w-full items-center gap-1 text-left"
+						onClick={onToggle}
 						type="button"
 					>
-						<SlidersHorizontalIcon
+						<span className="min-w-0">{name}</span>
+						<ChevronDownIcon
 							aria-hidden="true"
-							className="size-4 shrink-0 text-muted-foreground"
+							className={cn(
+								"size-4 shrink-0 text-muted-foreground transition-transform",
+								{
+									"rotate-180": isOpen,
+								},
+							)}
 							strokeWidth={2.5}
 						/>
-						<span className="min-w-0">{name}</span>
 					</button>
-				)}
-			</th>
-			<td className="py-2 pl-2">{money(balance.paid)}</td>
-			<td className="py-2 pl-2">{money(balance.share)}</td>
-			<td className="py-2 pl-2">
-				{isShort ? (
-					<span className="font-extrabold text-muted-foreground">
-						<span aria-hidden="true">—</span>
-						<span className="sr-only">{messages.bills.noBalance}</span>
-					</span>
-				) : (
-					<span
-						className={cn(
-							"whitespace-nowrap font-extrabold",
-							balance.balance > 0 &&
-								"rounded-full border-2 border-foreground bg-accent-lime px-2 text-accent-ink",
-						)}
-					>
-						{balance.balance > 0 ? "+" : null}
-						{money(balance.balance)}
-					</span>
-				)}
-			</td>
-		</tr>
+				</th>
+				<td className="py-2 pl-2">{money(balance.paid)}</td>
+				<td className="py-2 pl-2">{money(balance.share)}</td>
+				<td className="py-2 pl-2">
+					{isShort ? (
+						<span className="font-extrabold text-muted-foreground">
+							<span aria-hidden="true">—</span>
+							<span className="sr-only">{messages.bills.noBalance}</span>
+						</span>
+					) : (
+						<span
+							className={cn(
+								"whitespace-nowrap font-extrabold",
+								balance.balance > 0 &&
+									"rounded-full border-2 border-foreground bg-accent-lime px-2 text-accent-ink",
+							)}
+						>
+							{balance.balance > 0 ? "+" : null}
+							{money(balance.balance)}
+						</span>
+					)}
+				</td>
+			</tr>
+			{isOpen ? (
+				<tr id={breakdownId}>
+					<td className="pb-3" colSpan={4}>
+						<BalanceBreakdown
+							balance={balance}
+							bill={bill}
+							isShort={isShort}
+							lang={lang}
+							name={person.name}
+							onAdjust={onAdjust}
+							transfers={transfers}
+						/>
+					</td>
+				</tr>
+			) : null}
+		</>
 	);
 };

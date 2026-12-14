@@ -6,15 +6,15 @@ import { AdjustSheet } from "@/bills/components/adjust-sheet";
 import { BalanceRow } from "@/bills/components/balance-row";
 import { LockNote } from "@/bills/components/lock-note";
 import type { Bill } from "@/bills/contract";
-import { balanceOf, type Split } from "@/bills/settlement";
+import { balanceOf, getTransfers, type Split } from "@/bills/settlement";
 import type { Locale } from "@/config/app";
 import { getMessages } from "@/i18n";
-import { cn } from "@/lib/utils";
 
 /**
  * What each person paid, what their part ended up being, and the
- * difference. While nobody has marked a payment, tapping someone opens their
- * sheet to set how much they put in: nothing changes until "Listo".
+ * difference. Tapping someone opens their breakdown; while nobody has marked
+ * a payment, it has a button that opens their sheet to set how much they put
+ * in: nothing changes until "Listo", and their breakdown stays open after.
  */
 export const BalancesTable = ({
 	bill,
@@ -29,10 +29,12 @@ export const BalancesTable = ({
 	onChange: (bill: Bill) => boolean;
 }) => {
 	const messages = getMessages(lang);
-	const [openId, setOpenId] = useState<string | null>(null);
+	const [expandedId, setExpandedId] = useState<string | null>(null);
+	const [adjustingId, setAdjustingId] = useState<string | null>(null);
 	const canAdjust = !isFrozen(bill);
+	const transfers = getTransfers(bill, split);
 	const openPerson = canAdjust
-		? bill.people.find((person) => person.id === openId)
+		? bill.people.find((person) => person.id === adjustingId)
 		: undefined;
 	const columns = [
 		messages.bills.columnPaid,
@@ -44,13 +46,11 @@ export const BalancesTable = ({
 		<section className="flex flex-col gap-2">
 			<div className="flex items-baseline justify-between gap-2">
 				<h2 className="font-bold text-lg">{messages.bills.balancesTitle}</h2>
-				{canAdjust ? (
-					<span className="text-muted-foreground text-sm">
-						{messages.bills.tapToAdjust}
-					</span>
-				) : null}
+				<span className="text-muted-foreground text-sm">
+					{messages.bills.tapToSeeWhy}
+				</span>
 			</div>
-			{/* A settled bill says so at the top; an open one says why rows stay shut. */}
+			{/* A settled bill says so at the top; an open one says why nobody can adjust. */}
 			{canAdjust || bill.settledAt !== undefined ? null : (
 				<LockNote lang={lang}>{messages.bills.frozenSettle}</LockNote>
 			)}
@@ -58,14 +58,7 @@ export const BalancesTable = ({
 				<table className="w-full border-collapse text-right text-sm tabular-nums">
 					<thead className="text-muted-foreground">
 						<tr>
-							<th
-								// Lines up with the names, past the sliders.
-								className={cn(
-									"py-1 text-left font-bold",
-									canAdjust && "pl-5.5",
-								)}
-								scope="col"
-							>
+							<th className="py-1 text-left font-bold" scope="col">
 								{messages.bills.columnPerson}
 							</th>
 							{columns.map((column) => (
@@ -85,11 +78,18 @@ export const BalancesTable = ({
 								<BalanceRow
 									balance={balance}
 									bill={bill}
+									isOpen={expandedId === person.id}
 									isShort={split.missing > 0}
 									key={person.id}
 									lang={lang}
-									onOpen={canAdjust ? () => setOpenId(person.id) : undefined}
+									onAdjust={
+										canAdjust ? () => setAdjustingId(person.id) : undefined
+									}
+									onToggle={() =>
+										setExpandedId(expandedId === person.id ? null : person.id)
+									}
 									person={person}
+									transfers={transfers}
 								/>
 							);
 						})}
@@ -101,11 +101,11 @@ export const BalancesTable = ({
 					bill={bill}
 					key={openPerson.id}
 					lang={lang}
-					onClose={() => setOpenId(null)}
+					onClose={() => setAdjustingId(null)}
 					onSave={(next, savedLine) => {
 						// A failed write shows its error and keeps the sheet open.
 						if (onChange(next)) {
-							setOpenId(null);
+							setAdjustingId(null);
 							toast.success(messages.bills.adjustSaved, {
 								description: savedLine,
 							});

@@ -66,7 +66,7 @@ handing work off.
 | Module | What its `test.ts` pins down |
 |---|---|
 | `bills/settlement/` | splits and leftovers, balances, greedy transfers, grouping them by payer, companions and covers, limits and extras (expected numbers from a separate reference implementation), random-bill invariants |
-| `bills/split-lines/` | the lines that explain a split: limits and extras, companions, why someone's part moved |
+| `bills/split-lines/` | the lines that explain a split: limits and extras, companions, why someone's part moved, every expense's row (or «No entró»), the transfer rows and where someone stands with the paid marks |
 | `bills/settle-status/` | the line under the settle button: transfers, what the limits leave short, then payments made once the split is frozen; the status line for a bill with every payment marked but still open |
 | `bills/bill-edits/` | paid marks and which taps ask first, settling, undo, the freeze once a payment is marked, limits and extras, ids, companions |
 | `bills/money/` | reading typed amounts (COP and USD), formatting, round trips |
@@ -157,7 +157,7 @@ src/
 │  ├─ saved-bills.ts      # localStorage store (`app.bills`) + createBill
 │  ├─ share-bill/         # deflate + base64url share payload (+ test.ts)
 │  ├─ test-bill.ts        # test-only builder: bills written with names
-│  ├─ split-lines/        # the split's lines: limits and extras, companions, why a part moved (+ test.ts)
+│  ├─ split-lines/        # the split's lines: limits and extras, companions, why a part moved, the row breakdown (+ test.ts)
 │  ├─ people.ts           # findPerson (name + seat), billParticipants (people + companions), leftOutNames
 │  ├─ settle-status/      # where the settling stands, and the line under the settle button (+ test.ts)
 │  ├─ {bill-money,format-day,split-summary,write-error}.ts
@@ -167,9 +167,9 @@ src/
 │  ├─ components/{bill-name-field,hosts-lines}.tsx
 │  ├─ components/{expense-list,expense-card,expense-sheet,payers-field,participants-field}.tsx
 │  ├─ components/{adjust-fields,adjust-amount,adjust-mode-cards,budget-counter}.tsx
-│  ├─ components/{payer-list,payer-card,payer-details,paid-button,paid-count,reason-line}.tsx
+│  ├─ components/{payer-list,payer-card,paid-button,paid-count,reason-line}.tsx
 │  ├─ components/paid-check-sheet.tsx
-│  ├─ components/{balances-table,balance-row,adjust-sheet,settled-bill,share-bill-button}.tsx
+│  ├─ components/{balances-table,balance-row,balance-breakdown,share-table,adjust-sheet,settled-bill,share-bill-button}.tsx
 │  ├─ hooks/{use-saved-bills,use-saved-bill,use-expense-draft,use-adjust-draft}.ts
 │  └─ screens/{bills-screen,bill-screen,settle-screen,bill-import-screen}.tsx
 ├─ landing/

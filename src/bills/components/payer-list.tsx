@@ -5,12 +5,7 @@ import { type PaidCheck, paidCheck, togglePaid } from "@/bills/bill-edits";
 import { PaidCheckSheet } from "@/bills/components/paid-check-sheet";
 import { PayerCard } from "@/bills/components/payer-card";
 import type { Bill } from "@/bills/contract";
-import {
-	balanceOf,
-	getTransfers,
-	groupByPayer,
-	type Split,
-} from "@/bills/settlement";
+import { getTransfers, groupByPayer, type Split } from "@/bills/settlement";
 import type { Locale } from "@/config/app";
 
 /**
@@ -47,7 +42,6 @@ export const PayerList = ({
 			<ol className="flex flex-col gap-4">
 				{groupByPayer(transfers).map((group) => (
 					<PayerCard
-						balance={balanceOf(split, group.fromId)}
 						bill={bill}
 						group={group}
 						key={group.fromId}

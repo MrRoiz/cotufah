@@ -1,10 +1,9 @@
 import { billMoney } from "@/bills/bill-money";
 import { PaidButton } from "@/bills/components/paid-button";
 import { PaidCount } from "@/bills/components/paid-count";
-import { PayerDetails } from "@/bills/components/payer-details";
 import type { Bill } from "@/bills/contract";
 import { findPerson } from "@/bills/people";
-import type { Balance, PayerGroup, Transfer } from "@/bills/settlement";
+import type { PayerGroup, Transfer } from "@/bills/settlement";
 import type { Locale } from "@/config/app";
 import { getMessages, interpolate } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -12,19 +11,16 @@ import { PlayerAvatar } from "@/ui/player-avatar";
 
 /**
  * One card per payer, like a receipt: what they pay in total, then one row
- * per person when they pay several, each with its own "paid" toggle. Under
- * a divider, why their part is what it is.
+ * per person when they pay several, each with its own "paid" toggle.
  */
 export const PayerCard = ({
 	bill,
 	group: { fromId, transfers },
-	balance,
 	lang,
 	onToggle,
 }: {
 	bill: Bill;
 	group: PayerGroup;
-	balance: Balance | undefined;
 	lang: Locale;
 	onToggle: (transfer: Transfer) => void;
 }) => {
@@ -115,10 +111,6 @@ export const PayerCard = ({
 					})}
 				</ul>
 			)}
-
-			{balance ? (
-				<PayerDetails balance={balance} bill={bill} lang={lang} />
-			) : null}
 		</li>
 	);
 };

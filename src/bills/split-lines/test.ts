@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import { billMoney } from "@/bills/bill-money";
-import { getSplit } from "@/bills/settlement";
+import { getBalances, getSplit, getTransfers } from "@/bills/settlement";
 import {
 	adjustLine,
 	companionsLine,
 	reasonText,
 	savedLine,
+	settleTotal,
+	shareRows,
+	transferRows,
 } from "@/bills/split-lines";
 import { testBill } from "@/bills/test-bill";
 
@@ -45,16 +48,19 @@ describe("adjustLine and savedLine: what someone puts in", () => {
 });
 
 describe("companionsLine: whose part a host pays", () => {
-	it("lists up to three names", () => {
+	it("lists up to two names", () => {
+		expect(companionsLine({ names: ["Nena"], lang: "es" })).toBe(
+			"Con la parte de Nena",
+		);
 		expect(companionsLine({ names: ["Nena", "Tato"], lang: "es" })).toBe(
 			"Con la parte de Nena y Tato",
 		);
-		expect(
-			companionsLine({ names: ["Nena", "Tato", "Lulú"], lang: "es" }),
-		).toBe("Con la parte de Nena, Tato y Lulú");
 	});
 
-	it("shortens four or more to two names and a count", () => {
+	it("shortens three or more to two names and a count", () => {
+		expect(
+			companionsLine({ names: ["Nena", "Tato", "Lulú"], lang: "es" }),
+		).toBe("Con la parte de Nena, Tato y 1 más");
 		expect(
 			companionsLine({ names: ["Nena", "Tato", "Lulú", "Pepe"], lang: "es" }),
 		).toBe("Con la parte de Nena, Tato y 2 más");
@@ -113,5 +119,197 @@ describe("reasonText: why someone's part moved", () => {
 		expect(lines("Caro", "es", givers)).toEqual([
 			"Porque Ana y Beto ponen de más",
 		]);
+	});
+});
+
+describe("shareRows: someone's part of every expense", () => {
+	const night = testBill({
+		people: ["Ana", "Oscar", "Beto"],
+		companions: { Oscar: ["Laura"] },
+		expenses: [
+			{ name: "Cena", paid: { Ana: 120_000 } },
+			{ name: "Taxi", paid: { Oscar: 20_000 }, among: ["Laura", "Ana"] },
+		],
+	});
+	const rows = (personId: string, lang: "es" | "en", of = night) => {
+		const balance = getBalances(of).find(
+			(entry) => entry.personId === personId,
+		);
+		return balance ? shareRows({ bill: of, balance, lang }) : [];
+	};
+
+	it("says how many shared it when the part is only theirs", () => {
+		expect(rows("p1", "es")).toEqual([
+			{
+				expenseId: "e1",
+				name: "Cena",
+				isIn: true,
+				detail: "entre 4",
+				each: 30_000,
+				heads: 1,
+				amount: 30_000,
+			},
+			{
+				expenseId: "e2",
+				name: "Taxi",
+				isIn: true,
+				detail: "entre 2",
+				each: 10_000,
+				heads: 1,
+				amount: 10_000,
+			},
+		]);
+		expect(rows("p1", "en").map((row) => row.isIn && row.detail)).toEqual([
+			"split 4 ways",
+			"split 2 ways",
+		]);
+	});
+
+	it("names whose parts a host pays, even when the host sat it out", () => {
+		expect(rows("p2", "es")).toEqual([
+			{
+				expenseId: "e1",
+				name: "Cena",
+				isIn: true,
+				detail: "Oscar y Laura, entre 4",
+				each: 30_000,
+				heads: 2,
+				amount: 60_000,
+			},
+			{
+				expenseId: "e2",
+				name: "Taxi",
+				isIn: true,
+				detail: "Laura, entre 2",
+				each: 10_000,
+				heads: 1,
+				amount: 10_000,
+			},
+		]);
+	});
+
+	it("keeps the expenses they weren't in", () => {
+		expect(rows("p3", "es")[1]).toEqual({
+			expenseId: "e2",
+			name: "Taxi",
+			isIn: false,
+		});
+	});
+
+	it("shortens a big group to two names and a count", () => {
+		const crowd = testBill({
+			people: ["Ana", "Oscar"],
+			companions: { Oscar: ["Laura", "Mariana", "Fernanda", "Juancho"] },
+			expenses: [{ name: "Restaurante", paid: { Ana: 60_000 } }],
+		});
+		const [row] = rows("p2", "es", crowd);
+		expect(row?.isIn && row.detail).toBe("Oscar, Laura y 3 más, entre 6");
+	});
+});
+
+describe("transferRows and settleTotal: where someone ends up", () => {
+	// The design's night: Caro → Ana 50.000, Dani → Ana 20.000, Dani → Beto 30.000.
+	const night = testBill({
+		people: ["Ana", "Beto", "Caro", "Dani"],
+		expenses: [
+			{ name: "Restaurante", paid: { Ana: 150_000, Beto: 50_000 } },
+			{
+				name: "Bar",
+				paid: { Beto: 60_000, Caro: 30_000 },
+				among: ["Ana", "Beto", "Caro"],
+			},
+		],
+	});
+	const line = (of: typeof night, personId: string) =>
+		transferRows({
+			bill: of,
+			personId,
+			transfers: getTransfers(of),
+			lang: "es",
+		}).map(({ label, amount }) => [label, amount]);
+
+	it("lists who they pay, or who pays them, in settling order", () => {
+		expect(line(night, "p4")).toEqual([
+			["A Ana", 20_000],
+			["A Beto", 30_000],
+		]);
+		expect(line(night, "p1")).toEqual([
+			["De Caro", 50_000],
+			["De Dani", 20_000],
+		]);
+	});
+
+	// Caro → Ana is marked: Caro is done, Ana still waits for Dani.
+	const [first] = getTransfers(night);
+	const marked = { ...night, paidTransfers: first ? [first.key] : [] };
+	const total = (of: typeof night, personId: string) => {
+		const balance =
+			getBalances(of).find((entry) => entry.personId === personId)?.balance ??
+			0;
+		return settleTotal({
+			bill: of,
+			personId,
+			balance,
+			transfers: getTransfers(of),
+			lang: "es",
+		});
+	};
+
+	it("tags a paid transfer only while others are still open", () => {
+		expect(line(marked, "p1")).toEqual([
+			["De Caro (ya pagó)", 50_000],
+			["De Dani", 20_000],
+		]);
+		expect(line(marked, "p3")).toEqual([["A Ana", 50_000]]);
+	});
+
+	it("is empty for someone already even", () => {
+		expect(
+			transferRows({ bill: night, personId: "p9", transfers: [], lang: "es" }),
+		).toEqual([]);
+	});
+
+	it("keeps the whole balance, and says what is pending while some is marked", () => {
+		expect(total(night, "p4")).toEqual({
+			label: "Tiene que poner",
+			amount: 50_000,
+			pending: 0,
+		});
+		expect(total(night, "p1")).toEqual({
+			label: "Le devuelven",
+			amount: 70_000,
+			pending: 0,
+		});
+		expect(total(marked, "p1")).toEqual({
+			label: "Le devuelven",
+			amount: 70_000,
+			pending: 20_000,
+		});
+		expect(total(marked, "p3")).toEqual({
+			label: "Ya pagó",
+			amount: 50_000,
+			pending: 0,
+		});
+		const allMarked = {
+			...night,
+			paidTransfers: getTransfers(night).map(({ key }) => key),
+		};
+		expect(total(allMarked, "p1")).toEqual({
+			label: "Ya le devolvieron",
+			amount: 70_000,
+			pending: 0,
+		});
+	});
+
+	it("an even person has no amount", () => {
+		const even = testBill({
+			people: ["Ana", "Beto"],
+			expenses: [{ name: "Taxi", paid: { Ana: 10_000, Beto: 10_000 } }],
+		});
+		expect(total(even, "p1")).toEqual({
+			label: "Queda a paz y salvo",
+			amount: 0,
+			pending: 0,
+		});
 	});
 });

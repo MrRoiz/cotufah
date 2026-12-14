@@ -74,7 +74,7 @@ export const PersonSheet = ({
 			saved?.mode !== draft.adjust?.mode ||
 			saved?.amount !== draft.adjust?.amount
 		) {
-			toast(messages.bills.adjustSaved, {
+			toast.success(messages.bills.adjustSaved, {
 				description: savedLine({ bill, name, adjust: draft.adjust, lang }),
 			});
 		}

@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from "lucide-react";
+import { SlidersHorizontalIcon } from "lucide-react";
 
 import { billMoney } from "@/bills/bill-money";
 import type { Bill, Person } from "@/bills/contract";
@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 /**
  * One person's row: their name with what they put in, their companions or
  * "no entró" under it, then paid, part and balance. While the split can still
- * change the name is a button that opens their row.
+ * change the name is a button, marked with sliders, that opens their sheet.
  */
 export const BalanceRow = ({
 	bill,
@@ -20,7 +20,6 @@ export const BalanceRow = ({
 	balance,
 	lang,
 	isShort,
-	isOpen,
 	onOpen,
 }: {
 	bill: Bill;
@@ -29,9 +28,8 @@ export const BalanceRow = ({
 	lang: Locale;
 	/** No balances while the limits don't cover the bill. */
 	isShort: boolean;
-	/** Whether the row is open; nothing to open once the split is frozen. */
-	isOpen: boolean | undefined;
-	onOpen: () => void;
+	/** Opens their sheet; nothing to open once the split is frozen. */
+	onOpen: (() => void) | undefined;
 }) => {
 	const messages = getMessages(lang);
 	const money = billMoney(bill, lang);
@@ -43,15 +41,7 @@ export const BalanceRow = ({
 	].filter((line) => line !== undefined);
 	const name = (
 		<>
-			<span className="flex items-center gap-1 font-extrabold">
-				{person.name}
-				{isOpen === undefined ? null : (
-					<ChevronDownIcon
-						aria-hidden="true"
-						className={cn("size-4", isOpen && "rotate-180")}
-					/>
-				)}
-			</span>
+			<span className="block font-extrabold">{person.name}</span>
 			{lines.map((line) => (
 				<span
 					className="block font-semibold text-muted-foreground text-xs"
@@ -66,19 +56,24 @@ export const BalanceRow = ({
 	return (
 		<tr className="border-border border-t-2">
 			<th className="py-1 pr-2 text-left font-normal" scope="row">
-				{isOpen === undefined ? (
+				{onOpen === undefined ? (
 					<span className="block py-1">{name}</span>
 				) : (
 					<button
-						aria-expanded={isOpen}
+						aria-haspopup="dialog"
 						aria-label={interpolate(messages.bills.openAdjust, {
 							name: person.name,
 						})}
-						className="min-h-11 w-full text-left"
+						className="flex min-h-11 w-full items-center gap-1.5 text-left"
 						onClick={onOpen}
 						type="button"
 					>
-						{name}
+						<SlidersHorizontalIcon
+							aria-hidden="true"
+							className="size-4 shrink-0 text-muted-foreground"
+							strokeWidth={2.5}
+						/>
+						<span className="min-w-0">{name}</span>
 					</button>
 				)}
 			</th>

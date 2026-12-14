@@ -1,19 +1,20 @@
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { isFrozen } from "@/bills/bill-edits";
-import { AdjustRow } from "@/bills/components/adjust-row";
+import { AdjustSheet } from "@/bills/components/adjust-sheet";
 import { BalanceRow } from "@/bills/components/balance-row";
 import { LockNote } from "@/bills/components/lock-note";
 import type { Bill } from "@/bills/contract";
 import { balanceOf, type Split } from "@/bills/settlement";
 import type { Locale } from "@/config/app";
 import { getMessages } from "@/i18n";
+import { cn } from "@/lib/utils";
 
 /**
  * What each person paid, what their part ended up being, and the
  * difference. While nobody has marked a payment, tapping someone opens their
- * row to set how much they put in: nothing changes until "Listo".
+ * sheet to set how much they put in: nothing changes until "Listo".
  */
 export const BalancesTable = ({
 	bill,
@@ -30,6 +31,9 @@ export const BalancesTable = ({
 	const messages = getMessages(lang);
 	const [openId, setOpenId] = useState<string | null>(null);
 	const canAdjust = !isFrozen(bill);
+	const openPerson = canAdjust
+		? bill.people.find((person) => person.id === openId)
+		: undefined;
 	const columns = [
 		messages.bills.columnPaid,
 		messages.bills.columnShare,
@@ -54,7 +58,14 @@ export const BalancesTable = ({
 				<table className="w-full border-collapse text-right text-sm tabular-nums">
 					<thead className="text-muted-foreground">
 						<tr>
-							<th className="py-1 text-left font-bold" scope="col">
+							<th
+								// Lines up with the names, past the sliders.
+								className={cn(
+									"py-1 text-left font-bold",
+									canAdjust && "pl-5.5",
+								)}
+								scope="col"
+							>
 								{messages.bills.columnPerson}
 							</th>
 							{columns.map((column) => (
@@ -70,47 +81,40 @@ export const BalancesTable = ({
 							if (!balance) {
 								return null;
 							}
-							const isOpen = openId === person.id;
 							return (
-								<Fragment key={person.id}>
-									<BalanceRow
-										balance={balance}
-										bill={bill}
-										isOpen={canAdjust ? isOpen : undefined}
-										isShort={split.missing > 0}
-										lang={lang}
-										onOpen={() => setOpenId(isOpen ? null : person.id)}
-										person={person}
-									/>
-									{canAdjust && isOpen ? (
-										<tr>
-											<td className="pb-3 text-left" colSpan={4}>
-												{/* Zero width, full cell: the panel's text, which changes with each tab, never resizes the columns. */}
-												<div className="w-0 min-w-full">
-													<AdjustRow
-														bill={bill}
-														lang={lang}
-														onSave={(next, savedLine) => {
-															// A failed write shows its error and keeps the row open.
-															if (onChange(next)) {
-																setOpenId(null);
-																toast.success(messages.bills.adjustSaved, {
-																	description: savedLine,
-																});
-															}
-														}}
-														person={person}
-													/>
-												</div>
-											</td>
-										</tr>
-									) : null}
-								</Fragment>
+								<BalanceRow
+									balance={balance}
+									bill={bill}
+									isShort={split.missing > 0}
+									key={person.id}
+									lang={lang}
+									onOpen={canAdjust ? () => setOpenId(person.id) : undefined}
+									person={person}
+								/>
 							);
 						})}
 					</tbody>
 				</table>
 			</div>
+			{openPerson ? (
+				<AdjustSheet
+					bill={bill}
+					key={openPerson.id}
+					lang={lang}
+					onClose={() => setOpenId(null)}
+					onSave={(next, savedLine) => {
+						// A failed write shows its error and keeps the sheet open.
+						if (onChange(next)) {
+							setOpenId(null);
+							toast.success(messages.bills.adjustSaved, {
+								description: savedLine,
+							});
+						}
+					}}
+					person={openPerson}
+					share={balanceOf(split, openPerson.id)?.share ?? 0}
+				/>
+			) : null}
 		</section>
 	);
 };

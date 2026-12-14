@@ -166,10 +166,10 @@ src/
 │  ├─ components/{person-name-field,person-fields,companions-note,remove-person-button,lock-note}.tsx
 │  ├─ components/{bill-name-field,hosts-lines}.tsx
 │  ├─ components/{expense-list,expense-card,expense-sheet,payers-field,participants-field}.tsx
-│  ├─ components/{adjust-fields,budget-counter}.tsx
+│  ├─ components/{adjust-fields,adjust-amount,adjust-mode-cards,budget-counter}.tsx
 │  ├─ components/{payer-list,payer-card,payer-details,paid-button,paid-count,reason-line}.tsx
 │  ├─ components/paid-check-sheet.tsx
-│  ├─ components/{balances-table,balance-row,adjust-row,settled-bill,share-bill-button}.tsx
+│  ├─ components/{balances-table,balance-row,adjust-sheet,settled-bill,share-bill-button}.tsx
 │  ├─ hooks/{use-saved-bills,use-saved-bill,use-expense-draft,use-adjust-draft}.ts
 │  └─ screens/{bills-screen,bill-screen,settle-screen,bill-import-screen}.tsx
 ├─ landing/

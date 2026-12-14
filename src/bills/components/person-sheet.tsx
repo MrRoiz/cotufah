@@ -1,17 +1,16 @@
 import { useState } from "react";
+import { toast } from "sonner";
 
-import {
-	findInExpense,
-	isNameTaken,
-	removePerson,
-	renamePerson,
-} from "@/bills/bill-edits";
-import { CompanionsField } from "@/bills/components/companions-field";
-import { type Bill, MAX_NAME, type Person } from "@/bills/contract";
+import { findInExpense, isFrozen, removePerson } from "@/bills/bill-edits";
+import { PersonFields } from "@/bills/components/person-fields";
+import { PersonNameField } from "@/bills/components/person-name-field";
+import { RemovePersonButton } from "@/bills/components/remove-person-button";
+import type { Bill, Person } from "@/bills/contract";
+import { useAdjustDraft } from "@/bills/hooks/use-adjust-draft";
+import { savedLine } from "@/bills/split-lines";
 import type { Locale } from "@/config/app";
-import { formatList, getMessages, interpolate } from "@/i18n";
+import { getMessages, interpolate } from "@/i18n";
 import { Button } from "@/ui/button";
-import { Input } from "@/ui/input";
 import {
 	Sheet,
 	SheetContent,
@@ -21,8 +20,10 @@ import {
 } from "@/ui/sheet";
 
 /**
- * One of the crew: their name, who they pay for, and leaving the bill, which
- * takes their companions along. Every change saves straight to the bill.
+ * One of the crew: their name, who they pay for, how much they can put in,
+ * and leaving the bill, which takes their companions along. The name and the
+ * companions save as they change; the limit waits for "Listo". Once a payment
+ * is marked only the name can change.
  */
 export const PersonSheet = ({
 	bill,
@@ -36,32 +37,15 @@ export const PersonSheet = ({
 	person: Person;
 	seat: number;
 	lang: Locale;
-	onChange: (bill: Bill) => void;
+	/** Whether the change was saved: a failed write keeps the sheet open. */
+	onChange: (bill: Bill) => boolean;
 	onClose: () => void;
 }) => {
 	const messages = getMessages(lang);
-	// The field keeps what is typed; the bill only takes a name that is valid.
-	const [name, setName] = useState(person.name);
-	const [nameError, setNameError] = useState<string | null>(null);
+	const draft = useAdjustDraft({ bill, personId: person.id, lang });
 	const [removeError, setRemoveError] = useState<string | null>(null);
-	const companionNames = person.companions.map((companion) => companion.name);
-	const companionList = formatList(lang, companionNames);
-
-	const rename = (value: string) => {
-		setName(value);
-		const trimmed = value.trim();
-		const isSame =
-			trimmed.toLocaleLowerCase() === person.name.toLocaleLowerCase();
-		if (!trimmed) {
-			return;
-		}
-		if (!isSame && isNameTaken(bill, trimmed)) {
-			setNameError(messages.bills.personTaken);
-			return;
-		}
-		onChange(renamePerson({ bill, personId: person.id, name: trimmed }));
-		setNameError(null);
-	};
+	const frozen = isFrozen(bill);
+	const name = person.name;
 
 	const remove = () => {
 		const blocking = findInExpense(bill, person.id);
@@ -75,6 +59,28 @@ export const PersonSheet = ({
 		onClose();
 	};
 
+	// A frozen bill keeps its limit as it is: "Listo" only closes.
+	const canFinish = frozen || draft.canSave;
+	const done = () => {
+		if (frozen) {
+			onClose();
+			return;
+		}
+		if (!onChange(draft.nextBill)) {
+			return;
+		}
+		const saved = person.adjust;
+		if (
+			saved?.mode !== draft.adjust?.mode ||
+			saved?.amount !== draft.adjust?.amount
+		) {
+			toast(messages.bills.adjustSaved, {
+				description: savedLine({ bill, name, adjust: draft.adjust, lang }),
+			});
+		}
+		onClose();
+	};
+
 	return (
 		<Sheet onOpenChange={(open) => (open ? undefined : onClose())} open>
 			<SheetContent
@@ -85,89 +91,49 @@ export const PersonSheet = ({
 			>
 				<SheetHeader>
 					<SheetTitle className="font-display font-extrabold text-2xl leading-none">
-						{person.name}
+						{name}
 					</SheetTitle>
 					<SheetDescription className="sr-only">
-						{interpolate(messages.bills.companionsBody, { name: person.name })}
+						{interpolate(messages.bills.companionsBody, { name })}
 					</SheetDescription>
 				</SheetHeader>
 
 				<div className="flex flex-col gap-5 px-4 pb-4">
-					<div className="flex flex-col gap-1.5">
-						<label className="font-extrabold" htmlFor="person-name">
-							{messages.bills.personLabel}
-						</label>
-						<Input
-							aria-describedby={nameError ? "person-name-error" : undefined}
-							aria-invalid={nameError !== null}
-							className="h-12 rounded-xl px-4 font-bold"
-							id="person-name"
-							maxLength={MAX_NAME}
-							onChange={(event) => rename(event.target.value)}
-							value={name}
-						/>
-						{nameError ? (
-							<p
-								className="font-bold text-destructive text-sm"
-								id="person-name-error"
-								role="alert"
-							>
-								{nameError}
-							</p>
-						) : null}
-					</div>
-
-					<CompanionsField
+					<PersonNameField
 						bill={bill}
-						host={person}
 						lang={lang}
 						onChange={onChange}
+						person={person}
+					/>
+					<PersonFields
+						bill={bill}
+						draft={draft}
+						lang={lang}
+						onChange={onChange}
+						person={person}
 						seat={seat}
 					/>
-
-					<p className="flex flex-col gap-0.5 rounded-xl bg-muted p-3">
-						<strong className="font-extrabold">
-							{companionNames.length === 0
-								? interpolate(messages.bills.companionsNone, {
-										name: person.name,
-									})
-								: interpolate(messages.bills.paysFor, {
-										name: person.name,
-										count: companionNames.length + 1,
-										names: companionList,
-									})}
-						</strong>
-						<span className="text-muted-foreground text-sm">
-							{messages.bills.companionsPerExpense}
-						</span>
-					</p>
-
 					{removeError ? (
 						<p className="font-bold text-destructive text-sm" role="alert">
 							{removeError}
 						</p>
 					) : null}
-					<button
-						className="min-h-12 self-start font-bold text-destructive"
-						onClick={remove}
-						type="button"
-					>
-						{companionNames.length === 0
-							? interpolate(messages.bills.removePerson, { name: person.name })
-							: interpolate(messages.bills.removeWithCompanions, {
-									name: person.name,
-									names: companionList,
-								})}
-					</button>
 				</div>
 
-				<div className="border-border border-t-2 px-4 pt-3 pb-4">
+				<div className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-2.5 border-border border-t-2 px-4 pt-3 pb-safe">
+					<RemovePersonButton
+						disabled={frozen}
+						isBlocked={findInExpense(bill, person.id) !== null}
+						lang={lang}
+						onRemove={remove}
+						person={person}
+					/>
 					<Button
-						className="w-full"
-						onClick={onClose}
+						disabled={!canFinish}
+						onClick={done}
 						size="lg"
 						type="button"
-						variant="sticker"
+						variant={canFinish ? "sticker" : "outline"}
 					>
 						{messages.bills.companionsDone}
 					</Button>

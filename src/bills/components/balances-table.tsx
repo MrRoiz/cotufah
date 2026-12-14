@@ -1,10 +1,10 @@
-import { LockIcon } from "lucide-react";
 import { Fragment, useState } from "react";
 import { toast } from "sonner";
 
 import { isFrozen } from "@/bills/bill-edits";
 import { AdjustRow } from "@/bills/components/adjust-row";
 import { BalanceRow } from "@/bills/components/balance-row";
+import { LockNote } from "@/bills/components/lock-note";
 import type { Bill } from "@/bills/contract";
 import { balanceOf, type Split } from "@/bills/settlement";
 import type { Locale } from "@/config/app";
@@ -48,10 +48,7 @@ export const BalancesTable = ({
 			</div>
 			{/* A settled bill says so at the top; an open one says why rows stay shut. */}
 			{canAdjust || bill.settledAt !== undefined ? null : (
-				<p className="flex items-start gap-2 rounded-xl border-2 border-border p-3 text-sm">
-					<LockIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-					{messages.bills.frozenSettle}
-				</p>
+				<LockNote lang={lang}>{messages.bills.frozenSettle}</LockNote>
 			)}
 			<div className="overflow-x-auto">
 				<table className="w-full border-collapse text-right text-sm tabular-nums">

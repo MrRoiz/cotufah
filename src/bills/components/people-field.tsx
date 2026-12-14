@@ -5,6 +5,7 @@ import { AddPersonChip } from "@/bills/components/add-person-chip";
 import { PersonChip } from "@/bills/components/person-chip";
 import { PersonSheet } from "@/bills/components/person-sheet";
 import { type Bill, MAX_PEOPLE } from "@/bills/contract";
+import { adjustLine } from "@/bills/split-lines";
 import type { Locale } from "@/config/app";
 import { formatList, getMessages, interpolate } from "@/i18n";
 
@@ -22,7 +23,8 @@ export const PeopleField = ({
 }: {
 	bill: Bill;
 	lang: Locale;
-	onChange: (bill: Bill) => void;
+	/** Whether the change was saved. */
+	onChange: (bill: Bill) => boolean;
 }) => {
 	const messages = getMessages(lang);
 	const [error, setError] = useState<string | null>(null);
@@ -49,17 +51,24 @@ export const PeopleField = ({
 			</h2>
 
 			<ul className="flex flex-wrap gap-2">
-				{bill.people.map((person, index) => (
-					<PersonChip
-						key={person.id}
-						label={interpolate(messages.bills.openCompanions, {
-							name: person.name,
-						})}
-						onOpen={() => setOpenId(person.id)}
-						person={person}
-						seat={index}
-					/>
-				))}
+				{bill.people.map((person, index) => {
+					const marker = adjustLine({ bill, adjust: person.adjust, lang });
+					return (
+						<PersonChip
+							key={person.id}
+							label={interpolate(
+								marker
+									? messages.bills.openPersonMarked
+									: messages.bills.openCompanions,
+								{ name: person.name, marker: marker ?? "" },
+							)}
+							marker={marker}
+							onOpen={() => setOpenId(person.id)}
+							person={person}
+							seat={index}
+						/>
+					);
+				})}
 				{isFull ? null : (
 					<AddPersonChip
 						errorId={ERROR_ID}

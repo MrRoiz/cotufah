@@ -187,7 +187,9 @@ export const en = {
 		addPerson: "Add person",
 		removeWithCompanions: "Remove {name} and {names}",
 		companionsHint: "Paying for someone who isn't splitting? Tap your name.",
-		openCompanions: "{name}: name and who they pay for",
+		openCompanions: "{name}: name, who they pay for and their limit",
+		openPersonMarked:
+			"{name}, {marker}: name, who they pay for and their limit",
 		companionsCount: "+ {count}",
 		companionsTitle: "Paying for anyone else?",
 		companionsBody:
@@ -310,8 +312,7 @@ export const en = {
 		chipExtra: "+{amount}",
 		notInExpenses: "not in any expense",
 		openAdjust: "{name}: how much they put in",
-		frozenSettle:
-			"Some payments are marked. To change what someone puts in, unmark them first.",
+		frozenSettle: "To change what someone puts in, unmark them first.",
 		budgetLimits: "Together they can put in up to",
 		budgetSpent: "{amount} spent so far",
 		budgetMissing: "{amount} short",
@@ -356,6 +357,15 @@ export const en = {
 				confirm: "Yes, unmark",
 			},
 		},
+		capQuestion: "How much can {name} put in?",
+		extraInSettle:
+			"Does {name} put in more? Set that in “Here is how it ends”, where everyone's part shows.",
+		frozenBillTitle: "Some payments are marked.",
+		frozenSheet:
+			"To change their companions or limit, or to remove {name}, unmark them first in “Here is how it ends”.",
+		removeShort: "Remove",
+		removeArmed: "Tap again",
+		removeArmedLabel: "Tap again to remove {name}",
 	},
 	home: {
 		kicker: "For your crew",

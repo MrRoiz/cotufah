@@ -5,17 +5,20 @@ import { PlayerAvatar } from "@/ui/player-avatar";
 /**
  * One of the bill's crew; tapping it opens their sheet. Someone who pays for
  * others stands out: their companions' dashed avatars sit behind theirs, with
- * a "+N" count and a sticker shadow.
+ * a "+N" count and a sticker shadow. A limit or an extra shows under the name.
  */
 export const PersonChip = ({
 	person,
 	seat,
 	label,
+	marker,
 	onOpen,
 }: {
 	person: Person;
 	seat: number;
 	label: string;
+	/** "máx. $80.000" or "+$20.000"; the label says it too. */
+	marker: string | undefined;
 	onOpen: () => void;
 }) => {
 	const companionCount = person.companions.length;
@@ -48,7 +51,14 @@ export const PersonChip = ({
 						/>
 					))}
 				</span>
-				<span className="truncate">{person.name}</span>
+				<span className="flex min-w-0 flex-col text-left leading-tight">
+					<span className="truncate">{person.name}</span>
+					{marker ? (
+						<span className="truncate font-semibold text-muted-foreground text-xs">
+							{marker}
+						</span>
+					) : null}
+				</span>
 				{isHost ? (
 					<span
 						aria-hidden="true"

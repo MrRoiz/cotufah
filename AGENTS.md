@@ -161,6 +161,7 @@ src/
 │  ├─ {bill-money,format-day,settle-status,split-summary,write-error}.ts
 │  ├─ components/{bill-card,bill-editor,bill-not-found,bills-empty,people-field}.tsx
 │  ├─ components/{person-chip,add-person-chip,person-sheet,companions-field,name-field}.tsx
+│  ├─ components/{person-name-field,person-fields,companions-note,remove-person-button,lock-note}.tsx
 │  ├─ components/{expense-list,expense-card,expense-sheet,payers-field,participants-field}.tsx
 │  ├─ components/{adjust-fields,budget-counter}.tsx
 │  ├─ components/{payer-list,payer-card,payer-details,paid-button,paid-count,reason-line}.tsx

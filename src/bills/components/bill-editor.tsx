@@ -26,7 +26,8 @@ export const BillEditor = ({
 	bill: Bill;
 	lang: Locale;
 	error: string | null;
-	onChange: (bill: Bill) => void;
+	/** Whether the change was saved. */
+	onChange: (bill: Bill) => boolean;
 }) => {
 	const messages = getMessages(lang);
 	const money = billMoney(bill, lang);

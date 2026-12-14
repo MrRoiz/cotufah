@@ -186,7 +186,8 @@ export const es: Messages = {
 		addPerson: "Agregar persona",
 		removeWithCompanions: "Quitar a {name} y a {names}",
 		companionsHint: "¿Pagas por alguien que no divide? Toca tu nombre.",
-		openCompanions: "{name}: nombre y por quién paga",
+		openCompanions: "{name}: nombre, por quién paga y su límite",
+		openPersonMarked: "{name}, {marker}: nombre, por quién paga y su límite",
 		companionsCount: "+ {count}",
 		companionsTitle: "¿Paga por alguien más?",
 		companionsBody:
@@ -319,8 +320,7 @@ export const es: Messages = {
 		chipExtra: "+{amount}",
 		notInExpenses: "no entró en gastos",
 		openAdjust: "{name}: cuánto pone",
-		frozenSettle:
-			"Ya hay pagos marcados. Para cambiar cuánto pone alguien, desmárcalos primero.",
+		frozenSettle: "Para cambiar cuánto pone alguien, desmárcalos primero.",
 		budgetLimits: "Entre todos ponen hasta",
 		budgetSpent: "Van {amount} en gastos",
 		budgetMissing: "Faltan {amount}",
@@ -365,6 +365,15 @@ export const es: Messages = {
 				confirm: "Sí, desmarcar",
 			},
 		},
+		capQuestion: "¿Cuánto puede poner {name}?",
+		extraInSettle:
+			"¿{name} pone más? Eso se ajusta en «Así quedan», donde se ve cuánto debe cada uno.",
+		frozenBillTitle: "Ya hay pagos marcados.",
+		frozenSheet:
+			"Para cambiar sus acompañantes o su límite, o para quitar a {name}, desmárcalos primero en «Así quedan».",
+		removeShort: "Quitar",
+		removeArmed: "Toca otra vez",
+		removeArmedLabel: "Toca otra vez para quitar a {name}",
 	},
 	home: {
 		kicker: "Pa' tu parche",

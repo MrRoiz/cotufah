@@ -316,10 +316,11 @@ for `Laura`): names only, they join expenses like anyone else but never pay or a
 transfer, and their share lands on the host's balance. People and companions together are
 capped at `MAX_PEOPLE`. Leftover units of a split go one each to the first participants in
 participant order (each person, then their companions), so balances always sum to zero. A person
-can also **put in more** (an extra on top) or **have a limit**. Limits come first: a part above
-its limit is trimmed and the rest is spread per head over the people without one (with none,
-over the limited ones up to their limits; what still doesn't fit is missing, and a short bill
-has no transfers). Extras come next, per head over the others, never below zero. Every part
+can also **put in more** (an extra on top) or **have a limit**. Extras come first, per head
+over the others, never below zero. Limits come last, so nobody ends below theirs: a part still
+above its limit is trimmed and the rest is spread per head over the people without one, givers
+included (with none, over the limited ones up to their limits; what still doesn't fit is
+missing, and a short bill has no transfers). Every part
 carries the reasons that moved it from the fair one (`getSplit`). Settling is
 greedy (biggest debtor pays biggest creditor). A paid mark is keyed by `from>to:amount`, and the
 first one freezes the split: every edit that would move money (expenses, people, companions,

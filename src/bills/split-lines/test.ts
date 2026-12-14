@@ -68,10 +68,10 @@ describe("reasonText: why someone's part moved", () => {
 		);
 	};
 
-	it("puts their own limit or extra first", () => {
+	it("lists the extras before the limits, the order they were applied", () => {
 		expect(lines("Ana", "es")).toEqual([
-			`Su límite es ${pesos(20_000)}`,
 			"Porque Beto pone de más",
+			`Su límite es ${pesos(20_000)}`,
 		]);
 		expect(lines("Beto", "es")).toEqual([
 			"Pone de más",
@@ -81,12 +81,12 @@ describe("reasonText: why someone's part moved", () => {
 
 	it("names the others whose limit and extra moved the part", () => {
 		expect(lines("Caro", "es")).toEqual([
-			"Por el límite de Ana",
 			"Porque Beto pone de más",
+			"Por el límite de Ana",
 		]);
 		expect(lines("Caro", "en")).toEqual([
-			"For Ana's limit",
 			"Because Beto puts in more",
+			"For Ana's limit",
 		]);
 	});
 });

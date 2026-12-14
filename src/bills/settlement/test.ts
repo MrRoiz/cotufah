@@ -733,7 +733,7 @@ describe("limits and extras: nights from the design and mixed bills", () => {
 		]);
 	});
 
-	it("slide 4: Caro's limit, then Oscar puts 30.000 more", () => {
+	it("slide 4: Oscar puts 30.000 more and Caro stays at her limit", () => {
 		const bill = testBill({
 			people: ["Ana", "Beto", "Caro", "Oscar"],
 			adjust: { Caro: { cap: 60_000 }, Oscar: { extra: 30_000 } },
@@ -753,16 +753,16 @@ describe("limits and extras: nights from the design and mixed bills", () => {
 		expect(describeSplit(bill)).toEqual({
 			missing: 0,
 			people: {
-				Ana: "90000 = 90000 +10000 capOthers (Caro) -10000 extraOthers (Oscar)",
-				Beto: "90000 = 90000 +10000 capOthers (Caro) -10000 extraOthers (Oscar)",
-				Caro: "50000 = 90000 -30000 capOwn -10000 extraOthers (Oscar)",
-				Oscar: "130000 = 90000 +30000 extraOwn +10000 capOthers (Caro)",
+				Ana: "86667 = 90000 -10000 extraOthers (Oscar) +6667 capOthers (Caro)",
+				Beto: "86667 = 90000 -10000 extraOthers (Oscar) +6667 capOthers (Caro)",
+				Caro: "60000 = 90000 -10000 extraOthers (Oscar) -20000 capOwn",
+				Oscar: "126666 = 90000 +30000 extraOwn +6666 capOthers (Caro)",
 			},
 		});
 		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
-			"Oscar → Ana 130000",
-			"Caro → Ana 20000",
-			"Caro → Beto 30000",
+			"Oscar → Ana 126666",
+			"Caro → Ana 26667",
+			"Caro → Beto 33333",
 		]);
 	});
 
@@ -1066,22 +1066,22 @@ describe("limits and extras: nights from the design and mixed bills", () => {
 		expect(describeSplit(bill)).toEqual({
 			missing: 0,
 			people: {
-				Ana: "433876 = 198500 +40000 extraOwn +204266 capOthers (Caro, Dani, Fer) -8890 extraOthers (Eli, Hugo)",
-				Beto: "165486 = 73513 +102133 capOthers (Caro, Dani, Fer) -10160 extraOthers (Ana, Eli, Hugo)",
-				Caro: "59522 = 285681 -195681 capOwn -30478 extraOthers (Ana, Eli, Hugo)",
-				Dani: "59842 = 103134 -33134 capOwn -10158 extraOthers (Ana, Eli, Hugo)",
+				Ana: "393243 = 198500 +40000 extraOwn -8890 extraOthers (Eli, Hugo) +163633 capOthers (Caro, Dani, Fer)",
+				Beto: "145169 = 73513 -10160 extraOthers (Ana, Eli, Hugo) +81816 capOthers (Caro, Dani, Fer)",
+				Caro: "90000 = 285681 -30478 extraOthers (Ana, Eli, Hugo) -165203 capOwn",
+				Dani: "70000 = 103134 -10158 extraOthers (Ana, Eli, Hugo) -22976 capOwn",
 				Eli: "25000 = 0 +25000 extraOwn",
-				Fer: "39686 = 137584 -77584 capOwn -20314 extraOthers (Ana, Eli, Hugo)",
+				Fer: "60000 = 137584 -20314 extraOthers (Ana, Eli, Hugo) -57270 capOwn",
 				Hugo: "15000 = 0 +15000 extraOwn",
 			},
 		});
 		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
-			"Ana → Caro 133876",
-			"Beto → Caro 17713",
-			"Beto → Dani 84773",
+			"Ana → Caro 93243",
+			"Beto → Caro 27868",
+			"Beto → Dani 54301",
 			"Eli → Dani 25000",
+			"Fer → Dani 22999",
 			"Hugo → Dani 15000",
-			"Fer → Dani 2685",
 		]);
 	});
 
@@ -1323,8 +1323,8 @@ describe("limits and extras: nights from the design and mixed bills", () => {
 		expect(describeSplit(bill)).toEqual({
 			missing: 0,
 			people: {
-				Ana: "0 = 2 -1 capOwn -1 extraOthers (Caro)",
-				Beto: "2 = 4 +1 capOthers (Ana) -3 extraOthers (Caro)",
+				Ana: "0 = 2 -2 extraOthers (Caro)",
+				Beto: "2 = 4 -2 extraOthers (Caro)",
 				Caro: "7 = 2 +5 extraOwn",
 				Dani: "1 = 2 -1 extraOthers (Caro)",
 			},
@@ -1353,16 +1353,178 @@ describe("limits and extras: nights from the design and mixed bills", () => {
 		expect(describeSplit(bill)).toEqual({
 			missing: 0,
 			people: {
-				Ana: "2071 = 2237 -166 extraOthers (Beto)",
-				Beto: "5823 = 4000 +333 extraOwn +1490 capOthers (Dani)",
-				Caro: "2814 = 2236 +744 capOthers (Dani) -166 extraOthers (Beto)",
-				Dani: "0 = 2235 -2234 capOwn -1 extraOthers (Beto)",
+				Ana: "2126 = 2237 -111 extraOthers (Beto)",
+				Beto: "5749 = 4000 +333 extraOwn +1416 capOthers (Dani)",
+				Caro: "2832 = 2236 -111 extraOthers (Beto) +707 capOthers (Dani)",
+				Dani: "1 = 2235 -111 extraOthers (Beto) -2123 capOwn",
 			},
 		});
 		expect(describeTransfers(bill, getTransfers(bill))).toEqual([
-			"Beto → Caro 5116",
-			"Ana → Caro 2071",
+			"Beto → Caro 5042",
+			"Ana → Caro 2126",
+			"Dani → Caro 1",
 		]);
+	});
+});
+
+/** Extras come first, then limits: the expected numbers are worked out by hand. */
+describe("extras first, then limits", () => {
+	const three = (adjust: TestAdjust) =>
+		testBill({
+			people: ["Ana", "Beto", "Caro"],
+			adjust,
+			expenses: [{ name: "Cena", paid: { Ana: 270_000 } }],
+		});
+
+	it("an extra that takes someone under their limit leaves the limit alone", () => {
+		const bill = three({ Ana: { extra: 60_000 }, Caro: { cap: 80_000 } });
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "150000 = 90000 +60000 extraOwn",
+				Beto: "60000 = 90000 -30000 extraOthers (Ana)",
+				Caro: "60000 = 90000 -30000 extraOthers (Ana)",
+			},
+		});
+	});
+
+	it("an extra that lands someone right on their limit leaves nothing to trim", () => {
+		const bill = three({ Ana: { extra: 60_000 }, Caro: { cap: 60_000 } });
+		expect(describeSplit(bill).people.Caro).toBe(
+			"60000 = 90000 -30000 extraOthers (Ana)",
+		);
+	});
+
+	it("the giver helps cover what a limit trims", () => {
+		const bill = three({ Ana: { extra: 30_000 }, Caro: { cap: 50_000 } });
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "132500 = 90000 +30000 extraOwn +12500 capOthers (Caro)",
+				Beto: "87500 = 90000 -15000 extraOthers (Ana) +12500 capOthers (Caro)",
+				Caro: "50000 = 90000 -15000 extraOthers (Ana) -25000 capOwn",
+			},
+		});
+	});
+
+	it("two extras, then one limit", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Caro", "Dani"],
+			adjust: {
+				Ana: { extra: 30_000 },
+				Beto: { extra: 60_000 },
+				Dani: { cap: 55_000 },
+			},
+			expenses: [{ name: "Cena", paid: { Ana: 400_000 } }],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "115000 = 100000 +30000 extraOwn -20000 extraOthers (Beto) +5000 capOthers (Dani)",
+				Beto: "155000 = 100000 +60000 extraOwn -10000 extraOthers (Ana) +5000 capOthers (Dani)",
+				Caro: "75000 = 100000 -30000 extraOthers (Ana, Beto) +5000 capOthers (Dani)",
+				Dani: "55000 = 100000 -30000 extraOthers (Ana, Beto) -15000 capOwn",
+			},
+		});
+	});
+
+	it("a capped host takes the extra for each head, then their limit", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Oscar"],
+			companions: { Oscar: ["Laura"] },
+			adjust: { Ana: { extra: 30_000 }, Oscar: { cap: 100_000 } },
+			expenses: [{ name: "Cena", paid: { Ana: 400_000 } }],
+		});
+		expect(describeSplit(bill)).toEqual({
+			missing: 0,
+			people: {
+				Ana: "170000 = 100000 +30000 extraOwn +40000 capOthers (Oscar)",
+				Beto: "130000 = 100000 -10000 extraOthers (Ana) +40000 capOthers (Oscar)",
+				Oscar: "100000 = 200000 -20000 extraOthers (Ana) -80000 capOwn",
+			},
+		});
+	});
+
+	describe("one night, two extras: test has a 312.222 limit, test2 paid it all", () => {
+		const night = (extra: number) =>
+			testBill({
+				people: ["test", "test2", "test3"],
+				adjust: { test: { cap: 312_222 }, test3: { extra } },
+				expenses: [{ name: "Cena", paid: { test2: 2_590_108 } }],
+			});
+
+		it("a small extra still leaves test held at their limit", () => {
+			// Regression: with the limit first, this extra took test to 62.222.
+			const bill = night(500_000);
+			expect(describeSplit(bill)).toEqual({
+				missing: 0,
+				people: {
+					test: "312222 = 863370 -250000 extraOthers (test3) -301148 capOwn",
+					test2:
+						"763943 = 863369 -250000 extraOthers (test3) +150574 capOthers (test)",
+					test3: "1513943 = 863369 +500000 extraOwn +150574 capOthers (test)",
+				},
+			});
+			expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+				"test3 → test2 1513943",
+				"test → test2 312222",
+			]);
+		});
+
+		it("a big extra takes test under their limit, so it doesn't apply", () => {
+			const bill = night(1_200_000);
+			expect(describeSplit(bill)).toEqual({
+				missing: 0,
+				people: {
+					test: "263370 = 863370 -600000 extraOthers (test3)",
+					test2: "263369 = 863369 -600000 extraOthers (test3)",
+					test3: "2063369 = 863369 +1200000 extraOwn",
+				},
+			});
+			expect(describeTransfers(bill, getTransfers(bill))).toEqual([
+				"test3 → test2 2063369",
+				"test → test2 263370",
+			]);
+		});
+	});
+
+	describe("someone in no expense puts in for a bill the limits can't cover", () => {
+		const short = (extra: number) =>
+			testBill({
+				people: ["Ana", "Beto", "Eli"],
+				adjust: {
+					Ana: { cap: 30_000 },
+					Beto: { cap: 30_000 },
+					Eli: { extra },
+				},
+				expenses: [
+					{ name: "Cena", paid: { Ana: 90_000 }, among: ["Ana", "Beto"] },
+				],
+			});
+
+		it("covers the gap", () => {
+			expect(describeSplit(short(40_000))).toEqual({
+				missing: 0,
+				people: {
+					Ana: "25000 = 45000 -20000 extraOthers (Eli)",
+					Beto: "25000 = 45000 -20000 extraOthers (Eli)",
+					Eli: "40000 = 0 +40000 extraOwn",
+				},
+			});
+		});
+
+		it("leaves missing what the extra can't cover", () => {
+			const bill = short(20_000);
+			expect(describeSplit(bill)).toEqual({
+				missing: 10_000,
+				people: {
+					Ana: "30000 = 45000 -10000 extraOthers (Eli) -5000 capOwn",
+					Beto: "30000 = 45000 -10000 extraOthers (Eli) -5000 capOwn",
+					Eli: "20000 = 0 +20000 extraOwn",
+				},
+			});
+			expect(getTransfers(bill)).toEqual([]);
+		});
 	});
 });
 
@@ -1382,12 +1544,12 @@ describe("extraMax: the most someone can put in", () => {
 			],
 		});
 
-	it("is everything the others owe after the limits", () => {
+	it("is everything the others owe before any limit", () => {
 		const bill = night({ Beto: { cap: 70_000 } });
 		const max = extraMax(bill, "p1");
 		const others = getBalances(bill)
 			.filter((entry) => entry.personId !== "p1")
-			.reduce((sum, entry) => sum + entry.share, 0);
+			.reduce((sum, entry) => sum + entry.fairShare, 0);
 		expect(max).toBe(others);
 	});
 
@@ -1405,11 +1567,8 @@ describe("extraMax: the most someone can put in", () => {
 	it("counts as if they had already switched to putting more", () => {
 		// Ana's own limit stops counting once she puts more: she has no cap left.
 		const bill = night({ Ana: { cap: 1 }, Beto: { cap: 70_000 } });
-		const asGiver = night({ Ana: { extra: 1 }, Beto: { cap: 70_000 } });
-		const othersOwe = getBalances(asGiver)
-			.filter((entry) => entry.personId !== "p1")
-			.reduce((sum, entry) => sum + entry.share, 0);
-		expect(extraMax(bill, "p1")).toBe(othersOwe + 1);
+		const withoutLimit = night({ Beto: { cap: 70_000 } });
+		expect(extraMax(bill, "p1")).toBe(extraMax(withoutLimit, "p1"));
 	});
 
 	it("stops short of shrinking someone else's extra", () => {
@@ -1440,16 +1599,18 @@ describe("extraMax: the most someone can put in", () => {
 		expect(betoPlaced(max + 1)).toBeLessThan(20_000);
 	});
 
-	it("is nothing while the others' limits don't add up", () => {
-		const bill = testBill({
-			people: ["Ana", "Beto", "Eli"],
-			adjust: { Ana: { cap: 1 }, Beto: { cap: 1 } },
-			expenses: [
-				{ name: "Cena", paid: { Ana: 90_000 }, among: ["Ana", "Beto"] },
-			],
-		});
-		expect(getSplit(bill).missing).toBe(89_998);
-		expect(extraMax(bill, "p3")).toBe(0);
+	it("can cover what the others' limits leave short", () => {
+		const night = (adjust: TestAdjust) =>
+			testBill({
+				people: ["Ana", "Beto", "Eli"],
+				adjust: { Ana: { cap: 1 }, Beto: { cap: 1 }, ...adjust },
+				expenses: [
+					{ name: "Cena", paid: { Ana: 90_000 }, among: ["Ana", "Beto"] },
+				],
+			});
+		expect(getSplit(night({})).missing).toBe(89_998);
+		expect(extraMax(night({}), "p3")).toBe(90_000);
+		expect(getSplit(night({ Eli: { extra: 89_998 } })).missing).toBe(0);
 	});
 });
 
@@ -1520,6 +1681,23 @@ describe("getBudget: the shared counter", () => {
 			adjust: { Ana: { cap: 1 }, Beto: { cap: 1 } },
 		});
 		expect(getBudget(bill).isEveryoneCapped).toBe(false);
+	});
+
+	it("counts an extra from someone in no expense", () => {
+		// Regression: the extra covered the gap, so the counter said «Quedan -$ 89.998».
+		const bill = testBill({
+			people: ["Ana", "Beto", "Eli"],
+			adjust: { Ana: { cap: 1 }, Beto: { cap: 1 }, Eli: { extra: 89_998 } },
+			expenses: [
+				{ name: "Cena", paid: { Ana: 90_000 }, among: ["Ana", "Beto"] },
+			],
+		});
+		expect(getBudget(bill)).toEqual({
+			isEveryoneCapped: true,
+			limits: 90_000,
+			total: 90_000,
+			missing: 0,
+		});
 	});
 });
 
@@ -1599,6 +1777,20 @@ describe("limits and extras: 1000 random nights", () => {
 			expect(entry.share).toBeGreaterThanOrEqual(0);
 			if (adjust?.mode === "cap") {
 				expect(entry.share).toBeLessThanOrEqual(adjust.amount);
+			}
+			// A limit is applied after the extras, so trimming leaves them right on it.
+			const kinds = entry.reasons.map((reason) => reason.kind);
+			if (adjust?.mode === "cap" && kinds.includes("capOwn")) {
+				expect(entry.share).toBe(adjust.amount);
+			}
+			// The card reads in the order they were applied: extras, then limits.
+			const lastExtra = Math.max(
+				kinds.indexOf("extraOwn"),
+				kinds.indexOf("extraOthers"),
+			);
+			const firstLimit = kinds.findIndex((kind) => kind.startsWith("cap"));
+			if (lastExtra !== -1 && firstLimit !== -1) {
+				expect(lastExtra).toBeLessThan(firstLimit);
 			}
 			// The reason lines explain the whole difference from the fair part.
 			const moved = entry.reasons.reduce(

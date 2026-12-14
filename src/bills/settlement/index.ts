@@ -156,19 +156,15 @@ const pourPerHead = ({
 	let left = amount;
 	while (left > 0 && slots.length > 0) {
 		const parts = splitAmount(left, slots.length);
-		const next: Entry[] = [];
 		slots.forEach((host, index) => {
-			const want = parts[index] ?? 0;
-			const part = Math.min(want, room(host));
+			const part = Math.min(parts[index] ?? 0, room(host));
 			if (part > 0) {
 				take(host, part);
 			}
 			left -= part;
-			if (part === want && room(host) > 0) {
-				next.push(host);
-			}
 		});
-		slots = next;
+		// Checked after the round: a host's later head can fill it up.
+		slots = slots.filter((host) => room(host) > 0);
 	}
 	return left;
 };
@@ -186,13 +182,13 @@ type Entry = Omit<Balance, "balance" | "reasons"> & {
  * Who owes what, in three steps that every phone runs the same way:
  * 1. Each expense is split among its own participants; a companion's part
  *    lands on their host (companions never pay and never get paid).
- * 2. Limits: a part above its limit is trimmed, and the difference is spread
- *    per head over the people without a limit. With none of those, it goes
- *    to the people with a limit, up to their limit; what still doesn't fit is
+ * 2. Extras, in people order: added to the giver's part and taken off the
+ *    others', per head, never below zero, at most what the others owe.
+ * 3. Limits, last so nobody ends below theirs: a part still above its limit
+ *    is trimmed, and the difference is spread per head over the people
+ *    without a limit, givers included. With none of those, it goes to the
+ *    people with a limit, up to their limit; what still doesn't fit is
  *    `missing`.
- * 3. Extras, in people order: added to the giver's part and taken off the
- *    others', per head, never below zero, at most what the others owe. They
- *    wait while anything is missing.
  */
 export const getSplit = (bill: Bill): Split => {
 	const entries = new Map<string, Entry>(
@@ -253,7 +249,32 @@ export const getSplit = (bill: Bill): Split => {
 	const isCapped = (entry: Entry) => entry.adjust?.mode === "cap";
 	const limitOf = (entry: Entry) => entry.adjust?.amount ?? 0;
 
-	// 2. Limits.
+	const withHeads = all.filter((entry) => entry.heads > 0);
+
+	// 2. Extras.
+	for (const giver of all) {
+		if (giver.adjust?.mode !== "extra") {
+			continue;
+		}
+		// Nobody goes below zero, so what the others owe caps the extra.
+		const unplaced = pourPerHead({
+			hosts: withHeads.filter((entry) => entry !== giver),
+			amount: giver.adjust.amount,
+			room: (host) => host.share,
+			take: (host, part) => {
+				host.share -= part;
+				host.discount += part;
+				if (host.discountFrom.at(-1) !== giver.personId) {
+					host.discountFrom.push(giver.personId);
+				}
+			},
+		});
+		const amount = giver.adjust.amount - unplaced;
+		giver.share += amount;
+		giver.extra = { amount, isPartial: amount < giver.adjust.amount };
+	}
+
+	// 3. Limits.
 	let uncovered = 0;
 	const trimmedIds: string[] = [];
 	for (const entry of all) {
@@ -264,7 +285,6 @@ export const getSplit = (bill: Bill): Split => {
 			trimmedIds.push(entry.personId);
 		}
 	}
-	const withHeads = all.filter((entry) => entry.heads > 0);
 	const open = withHeads.filter((entry) => !isCapped(entry));
 	// With nobody open, everyone in an expense has a limit and fills up to it.
 	const missing = pourPerHead({
@@ -278,31 +298,6 @@ export const getSplit = (bill: Bill): Split => {
 		},
 	});
 
-	// 3. Extras.
-	if (missing === 0) {
-		for (const giver of all) {
-			if (giver.adjust?.mode !== "extra") {
-				continue;
-			}
-			// Nobody goes below zero, so what the others owe caps the extra.
-			const unplaced = pourPerHead({
-				hosts: withHeads.filter((entry) => entry !== giver),
-				amount: giver.adjust.amount,
-				room: (host) => host.share,
-				take: (host, part) => {
-					host.share -= part;
-					host.discount += part;
-					if (host.discountFrom.at(-1) !== giver.personId) {
-						host.discountFrom.push(giver.personId);
-					}
-				},
-			});
-			const amount = giver.adjust.amount - unplaced;
-			giver.share += amount;
-			giver.extra = { amount, isPartial: amount < giver.adjust.amount };
-		}
-	}
-
 	const balances = all.map(
 		({
 			adjust,
@@ -313,7 +308,19 @@ export const getSplit = (bill: Bill): Split => {
 			discountFrom,
 			...entry
 		}): Balance => {
+			// In the order they were applied: extras, then limits.
 			const reasons: Reason[] = [];
+			// Even at zero: their chip shows the extra, so their card says why it didn't count.
+			if (extra) {
+				reasons.push({ kind: "extraOwn", ...extra });
+			}
+			if (discount > 0) {
+				reasons.push({
+					kind: "extraOthers",
+					amount: -discount,
+					personIds: discountFrom,
+				});
+			}
 			if (capped > 0) {
 				reasons.push({
 					kind: "capOwn",
@@ -321,22 +328,11 @@ export const getSplit = (bill: Bill): Split => {
 					limit: adjust?.amount ?? 0,
 				});
 			}
-			// Even at zero: their chip shows the extra, so their card says why it didn't count.
-			if (extra) {
-				reasons.push({ kind: "extraOwn", ...extra });
-			}
 			if (covered > 0) {
 				reasons.push({
 					kind: "capOthers",
 					amount: covered,
 					personIds: [...trimmedIds],
-				});
-			}
-			if (discount > 0) {
-				reasons.push({
-					kind: "extraOthers",
-					amount: -discount,
-					personIds: discountFrom,
 				});
 			}
 			return { ...entry, reasons, balance: entry.paid - entry.share };
@@ -349,10 +345,9 @@ export const getSplit = (bill: Bill): Split => {
 export const getBalances = (bill: Bill): Balance[] => getSplit(bill).balances;
 
 /**
- * The most a person can put in on top: everything the others would owe
- * after the limits, short of shrinking anyone else's extra. Nothing while the
- * limits don't add up. Works it out by offering the whole bill as their extra
- * and keeping what fits.
+ * The most a person can put in on top: everything the others would owe,
+ * short of shrinking anyone else's extra. Works it out by offering the whole
+ * bill as their extra and keeping what fits.
  */
 export const extraMax = (bill: Bill, personId: string): number => {
 	const withAmount = (amount: number) =>
@@ -422,7 +417,10 @@ const placedExtras = (bill: Bill): Map<string, number> => {
  */
 export type Budget = {
 	isEveryoneCapped: boolean;
-	/** The limits of everyone in an expense, added up. */
+	/**
+	 * The limits of everyone in an expense, plus what extras put in: someone
+	 * in no expense can cover what the limits leave short.
+	 */
 	limits: number;
 	total: number;
 	missing: number;
@@ -438,15 +436,22 @@ export const getBudget = (
 	const inExpenses = bill.people.filter(
 		(person) => (heads.get(person.id) ?? 0) > 0,
 	);
+	const extras = balances
+		.flatMap((balance) => balance.reasons)
+		.reduce(
+			(sum, reason) => sum + (reason.kind === "extraOwn" ? reason.amount : 0),
+			0,
+		);
+	const limits = inExpenses.reduce(
+		(sum, person) =>
+			sum + (person.adjust?.mode === "cap" ? person.adjust.amount : 0),
+		0,
+	);
 	return {
 		isEveryoneCapped:
 			inExpenses.length > 0 &&
 			inExpenses.every((person) => person.adjust?.mode === "cap"),
-		limits: inExpenses.reduce(
-			(sum, person) =>
-				sum + (person.adjust?.mode === "cap" ? person.adjust.amount : 0),
-			0,
-		),
+		limits: limits + extras,
 		total: billTotal(bill),
 		missing,
 	};

@@ -288,6 +288,25 @@ export const en = {
 		importPreviewTitle: "Check out this bill",
 		importPreviewBody:
 			"Someone shared a bill: who paid what and who pays whom. Open it to add it to your phone.",
+		adjustFair: "Fair share",
+		adjustExtra: "Puts in more",
+		adjustCap: "Has a limit",
+		capLabel: "The most {name} can put in",
+		extraLabel: "How much more {name} puts in",
+		capSuffix: "at most",
+		extraSuffix: "more",
+		fairHint: "Pays their part, like everyone.",
+		capHint: "If their part goes over that, the others cover the rest, evenly.",
+		capHintWith:
+			"If their part (with {names}) goes over that, the others cover the rest, evenly.",
+		extraHint:
+			"Taken off what the others owe, evenly. They can put in up to {max}.",
+		extraTooMuch: "{max} at most: that's everything the others owe.",
+		budgetLimits: "Together they can put in up to",
+		budgetSpent: "{amount} spent so far",
+		budgetMissing: "{amount} short",
+		budgetExact: "Just enough",
+		budgetLeft: "{amount} to spare",
 	},
 	home: {
 		kicker: "For your crew",

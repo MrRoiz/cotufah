@@ -1,11 +1,17 @@
 import { TanStackDevtools } from "@tanstack/react-devtools";
 import { createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
+import { lazy, Suspense } from "react";
 import { app } from "@/config/app";
 import { localeFromPath } from "@/i18n";
 import { QueryProvider } from "@/providers/query-provider";
 import { ThemeProvider } from "@/providers/theme-provider";
 import appCss from "@/styles.css?url";
+
+// Only a few screens show a notice, so the toaster loads apart from the page.
+const Toaster = lazy(() =>
+	import("@/ui/toaster").then((module) => ({ default: module.Toaster })),
+);
 
 const RootDocument = ({ children }: { children: React.ReactNode }) => {
 	const { locale } = Route.useRouteContext();
@@ -19,6 +25,9 @@ const RootDocument = ({ children }: { children: React.ReactNode }) => {
 				<ThemeProvider>
 					<QueryProvider>
 						{children}
+						<Suspense fallback={null}>
+							<Toaster />
+						</Suspense>
 						{import.meta.env.DEV ? <Devtools /> : null}
 					</QueryProvider>
 				</ThemeProvider>

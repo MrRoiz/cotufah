@@ -4,7 +4,9 @@ import { MAX_AMOUNT, MAX_EXPENSES, MAX_PEOPLE } from "@/bills/contract";
 import {
 	type Balance,
 	billTotal,
+	extraMax,
 	getBalances,
+	getBudget,
 	getCovers,
 	getSplit,
 	getTransfers,
@@ -1303,6 +1305,135 @@ describe("limits and extras: nights from the design and mixed bills", () => {
 			"Beto → Caro 5116",
 			"Ana → Caro 2071",
 		]);
+	});
+});
+
+describe("extraMax: the most someone can put in", () => {
+	const night = (adjust: TestAdjust) =>
+		testBill({
+			people: ["Ana", "Beto", "Caro", "Oscar"],
+			companions: { Oscar: ["Laura"] },
+			adjust,
+			expenses: [
+				{
+					name: "Cena",
+					paid: { Ana: 250_000 },
+					among: ["Ana", "Beto", "Oscar", "Laura"],
+				},
+				{ name: "Bar", paid: { Beto: 90_000 }, among: ["Beto", "Caro"] },
+			],
+		});
+
+	it("is everything the others owe after the limits", () => {
+		const bill = night({ Beto: { cap: 70_000 } });
+		const max = extraMax(bill, "p1");
+		const others = getBalances(bill)
+			.filter((entry) => entry.personId !== "p1")
+			.reduce((sum, entry) => sum + entry.share, 0);
+		expect(max).toBe(others);
+	});
+
+	it("putting exactly the max leaves the others owing nothing", () => {
+		const bill = night({ Beto: { cap: 70_000 } });
+		const max = extraMax(bill, "p1");
+		const withMax = night({ Ana: { extra: max }, Beto: { cap: 70_000 } });
+		for (const entry of getBalances(withMax)) {
+			if (entry.personId !== "p1") {
+				expect(entry.share).toBe(0);
+			}
+		}
+	});
+
+	it("counts as if they had already switched to putting more", () => {
+		// Ana's own limit stops counting once she puts more: she has no cap left.
+		const bill = night({ Ana: { cap: 1 }, Beto: { cap: 70_000 } });
+		const asGiver = night({ Ana: { extra: 1 }, Beto: { cap: 70_000 } });
+		const othersOwe = getBalances(asGiver)
+			.filter((entry) => entry.personId !== "p1")
+			.reduce((sum, entry) => sum + entry.share, 0);
+		expect(extraMax(bill, "p1")).toBe(othersOwe + 1);
+	});
+
+	it("is nothing while the others' limits don't add up", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto", "Eli"],
+			adjust: { Ana: { cap: 1 }, Beto: { cap: 1 } },
+			expenses: [
+				{ name: "Cena", paid: { Ana: 90_000 }, among: ["Ana", "Beto"] },
+			],
+		});
+		expect(getSplit(bill).missing).toBe(89_998);
+		expect(extraMax(bill, "p3")).toBe(0);
+	});
+});
+
+describe("getBudget: the shared counter", () => {
+	const four = (adjust: TestAdjust) =>
+		testBill({
+			people: ["Ana", "Beto", "Caro", "Oscar"],
+			adjust,
+			expenses: [
+				{
+					name: "Restaurante",
+					paid: { Ana: 240_000 },
+					among: ["Ana", "Beto", "Caro"],
+				},
+				{
+					name: "Bar",
+					paid: { Beto: 120_000 },
+					among: ["Ana", "Beto", "Caro"],
+				},
+			],
+		});
+
+	it("waits until everyone in an expense has a limit", () => {
+		expect(
+			getBudget(four({ Ana: { cap: 80_000 }, Beto: { cap: 80_000 } }))
+				.isEveryoneCapped,
+		).toBe(false);
+	});
+
+	it("ignores people who joined nothing", () => {
+		// Oscar is in no expense: his missing limit doesn't hide the counter.
+		expect(
+			getBudget(
+				four({
+					Ana: { cap: 80_000 },
+					Beto: { cap: 80_000 },
+					Caro: { cap: 60_000 },
+				}),
+			),
+		).toEqual({
+			isEveryoneCapped: true,
+			limits: 220_000,
+			total: 360_000,
+			missing: 140_000,
+		});
+	});
+
+	it("says nothing is missing once the limits reach the total", () => {
+		expect(
+			getBudget(
+				four({
+					Ana: { cap: 80_000 },
+					Beto: { cap: 80_000 },
+					Caro: { cap: 200_000 },
+				}),
+			),
+		).toEqual({
+			isEveryoneCapped: true,
+			limits: 360_000,
+			total: 360_000,
+			missing: 0,
+		});
+	});
+
+	it("is off with no expenses", () => {
+		const bill = testBill({
+			people: ["Ana", "Beto"],
+			adjust: { Ana: { cap: 1 }, Beto: { cap: 1 } },
+		});
+		expect(getBudget(bill).isEveryoneCapped).toBe(false);
 	});
 });
 

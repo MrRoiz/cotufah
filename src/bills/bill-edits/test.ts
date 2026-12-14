@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	addCompanion,
 	addPerson,
+	adjustProblem,
 	findInExpense,
 	isBillFull,
 	isFrozen,
@@ -18,8 +19,13 @@ import {
 	togglePaid,
 	undoLastPaid,
 } from "@/bills/bill-edits";
-import { type Bill, billSchema, MAX_PEOPLE } from "@/bills/contract";
-import { getTransfers } from "@/bills/settlement";
+import {
+	type Bill,
+	billSchema,
+	MAX_AMOUNT,
+	MAX_PEOPLE,
+} from "@/bills/contract";
+import { extraMax, getTransfers } from "@/bills/settlement";
 import {
 	describeTransfers,
 	payEveryTransfer,
@@ -361,6 +367,53 @@ describe("limits and extras", () => {
 		const transfersOf = (of: Bill) => describeTransfers(of, getTransfers(of));
 		expect(transfersOf(bill)).not.toEqual(transfersOf(fair));
 		expect(transfersOf(removePerson(bill, "p4"))).toEqual(transfersOf(fair));
+	});
+
+	it("adjustProblem says what still stops an adjust from being saved", () => {
+		const bill = four();
+		const check = (
+			personId: string,
+			adjust: Parameters<typeof adjustProblem>[0]["adjust"],
+		) => adjustProblem({ bill, personId, adjust });
+		// Lo justo always saves; an amount still being typed doesn't.
+		expect(check("p3", undefined)).toBeNull();
+		expect(check("p3", { mode: "cap", amount: null })).toBe("needsAmount");
+		expect(check("p3", { mode: "extra", amount: 0 })).toBe("needsAmount");
+		expect(check("p3", { mode: "cap", amount: MAX_AMOUNT + 1 })).toBe(
+			"needsAmount",
+		);
+		// Caro can put in at most what everyone else owes.
+		const max = extraMax(bill, "p3");
+		expect(check("p3", { mode: "extra", amount: max })).toBeNull();
+		expect(check("p3", { mode: "extra", amount: max + 1 })).toBe("overMax");
+		// A limit is fine while someone without one can cover the rest…
+		expect(check("p3", { mode: "cap", amount: 1 })).toBeNull();
+		// …but not when it leaves the bill short.
+		const capped = testBill({
+			people: ["Ana", "Beto"],
+			adjust: { Ana: { cap: 10_000 } },
+			expenses: [{ name: "Pizza", paid: { Ana: 40_000 } }],
+		});
+		expect(
+			adjustProblem({
+				bill: capped,
+				personId: "p2",
+				adjust: { mode: "cap", amount: 10_000 },
+			}),
+		).toBe("short");
+		// Raising a limit on a bill that is already short is fine.
+		const short = setAdjust({
+			bill: capped,
+			personId: "p2",
+			adjust: { mode: "cap", amount: 1_000 },
+		});
+		expect(
+			adjustProblem({
+				bill: short,
+				personId: "p1",
+				adjust: { mode: "cap", amount: 20_000 },
+			}),
+		).toBeNull();
 	});
 
 	it("a bill whose limits don't add up has nothing to pay and never settles", () => {

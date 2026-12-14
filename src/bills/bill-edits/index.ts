@@ -3,12 +3,15 @@ import {
 	type Bill,
 	type Companion,
 	type Expense,
+	MAX_AMOUNT,
 	MAX_PEOPLE,
 	type Person,
 } from "@/bills/contract";
 import { billParticipants } from "@/bills/people";
 import {
+	extraMax,
 	getPendingTransfers,
+	getSplit,
 	getTransfers,
 	type Transfer,
 } from "@/bills/settlement";
@@ -173,6 +176,35 @@ export const setAdjust = ({
 			return adjust && adjust.amount > 0 ? { ...rest, adjust } : rest;
 		}),
 	}));
+
+/**
+ * Why an adjust can't be saved yet, or `null` when it can. "Lo justo"
+ * (`undefined`) always can; an amount still being typed is `null`.
+ */
+export const adjustProblem = ({
+	bill,
+	personId,
+	adjust,
+}: {
+	bill: Bill;
+	personId: string;
+	adjust: { mode: Adjust["mode"]; amount: number | null } | undefined;
+}): "needsAmount" | "overMax" | "short" | null => {
+	if (!adjust) {
+		return null;
+	}
+	const { mode, amount } = adjust;
+	if (amount === null || amount <= 0 || amount > MAX_AMOUNT) {
+		return "needsAmount";
+	}
+	if (mode === "extra") {
+		return amount > extraMax(bill, personId) ? "overMax" : null;
+	}
+	// A limit that leaves more missing would hold up every payment; one that
+	// makes a short bill less short is a step in the right direction.
+	const next = setAdjust({ bill, personId, adjust: { mode, amount } });
+	return getSplit(next).missing > getSplit(bill).missing ? "short" : null;
+};
 
 export const newExpenseId = (bill: Bill): string => nextId("e", bill.expenses);
 

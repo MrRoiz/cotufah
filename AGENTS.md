@@ -160,8 +160,9 @@ src/
 │  ├─ components/{bill-card,bill-editor,bill-not-found,bills-empty,people-field}.tsx
 │  ├─ components/{person-chip,add-person-chip,person-sheet,companions-field,name-field}.tsx
 │  ├─ components/{expense-list,expense-card,expense-sheet,payers-field,participants-field}.tsx
+│  ├─ components/{adjust-fields,budget-counter}.tsx
 │  ├─ components/{transfer-card,balances-table,settled-bill,share-bill-button}.tsx
-│  ├─ hooks/{use-saved-bills,use-saved-bill,use-expense-draft}.ts
+│  ├─ hooks/{use-saved-bills,use-saved-bill,use-expense-draft,use-adjust-draft}.ts
 │  └─ screens/{bills-screen,bill-screen,settle-screen,bill-import-screen}.tsx
 ├─ landing/
 │  ├─ screens/landing-page.tsx

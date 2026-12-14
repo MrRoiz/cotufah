@@ -347,6 +347,61 @@ export const getSplit = (bill: Bill): Split => {
 
 export const getBalances = (bill: Bill): Balance[] => getSplit(bill).balances;
 
+/**
+ * The most a person can put in on top: everything the others would owe
+ * after the limits. Nothing while the limits don't add up. Works it out by
+ * offering the whole bill as their extra and keeping what fits.
+ */
+export const extraMax = (bill: Bill, personId: string): number => {
+	const probe: Bill = {
+		...bill,
+		people: bill.people.map((person) =>
+			person.id === personId
+				? { ...person, adjust: { mode: "extra", amount: billTotal(bill) } }
+				: person,
+		),
+	};
+	const entry = getSplit(probe).balances.find(
+		(balance) => balance.personId === personId,
+	);
+	const own = entry?.reasons.find((reason) => reason.kind === "extraOwn");
+	return own?.amount ?? 0;
+};
+
+/**
+ * The shared counter, shown once everyone who is in an expense has a limit:
+ * what they can put in between them against what was spent.
+ */
+export type Budget = {
+	isEveryoneCapped: boolean;
+	/** The limits of everyone in an expense, added up. */
+	limits: number;
+	total: number;
+	missing: number;
+};
+
+export const getBudget = (bill: Bill): Budget => {
+	const { balances, missing } = getSplit(bill);
+	const heads = new Map(
+		balances.map((balance) => [balance.personId, balance.heads]),
+	);
+	const inExpenses = bill.people.filter(
+		(person) => (heads.get(person.id) ?? 0) > 0,
+	);
+	return {
+		isEveryoneCapped:
+			inExpenses.length > 0 &&
+			inExpenses.every((person) => person.adjust?.mode === "cap"),
+		limits: inExpenses.reduce(
+			(sum, person) =>
+				sum + (person.adjust?.mode === "cap" ? person.adjust.amount : 0),
+			0,
+		),
+		total: billTotal(bill),
+		missing,
+	};
+};
+
 export const transferKey = ({
 	fromId,
 	toId,

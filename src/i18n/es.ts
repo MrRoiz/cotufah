@@ -296,6 +296,26 @@ export const es: Messages = {
 		importPreviewTitle: "Mira esta cuenta",
 		importPreviewBody:
 			"Alguien te compartió una cuenta: quién pagó qué y quién le paga a quién. Ábrela para guardarla en tu celular.",
+		adjustFair: "Lo justo",
+		adjustExtra: "Pone más",
+		adjustCap: "Tiene límite",
+		capLabel: "Cuánto puede poner {name} como máximo",
+		extraLabel: "Cuánto pone {name} de más",
+		capSuffix: "máximo",
+		extraSuffix: "de más",
+		fairHint: "Paga su parte, como todos.",
+		capHint:
+			"Si su parte pasa de ahí, lo que falte lo cubren los demás, por igual.",
+		capHintWith:
+			"Si su parte (con {names}) pasa de ahí, lo que falte lo cubren los demás, por igual.",
+		extraHint:
+			"Se descuenta por igual de lo que les toca a los demás. Puede poner hasta {max}.",
+		extraTooMuch: "Máximo {max}: es todo lo que les toca a los demás.",
+		budgetLimits: "Entre todos ponen hasta",
+		budgetSpent: "Van {amount} en gastos",
+		budgetMissing: "Faltan {amount}",
+		budgetExact: "Alcanza justo",
+		budgetLeft: "Quedan {amount}",
 	},
 	home: {
 		kicker: "Pa' tu parche",

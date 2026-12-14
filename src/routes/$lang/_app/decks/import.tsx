@@ -26,6 +26,7 @@ export const Route = createFileRoute("/$lang/_app/decks/import")({
 			title: messages.decks.importPreviewTitle,
 			description: messages.decks.importPreviewBody,
 			noindex: true,
+			card: "decks",
 		});
 	},
 	component: ImportRoute,

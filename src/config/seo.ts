@@ -8,9 +8,21 @@ const ogLocales: Record<Locale, string> = {
 	en: "en_US",
 };
 
+/** A shared link's own card, in place of the app's (`public/og-<card>-<lang>.png`). */
+type OgCard = "bills" | "decks";
+
 /** The card changes with the language, so it belongs to the dynamic metadata. */
-const ogImageMeta = (lang: Locale) => {
-	const image = absoluteUrl(`/og-${lang}.png`);
+const ogImageMeta = ({
+	lang,
+	card,
+	alt,
+}: {
+	lang: Locale;
+	card?: OgCard;
+	alt: string;
+}) => {
+	const file = card ? `/og-${card}-${lang}.png` : `/og-${lang}.png`;
+	const image = absoluteUrl(file);
 	if (!image) {
 		return [];
 	}
@@ -19,10 +31,7 @@ const ogImageMeta = (lang: Locale) => {
 		{ property: "og:image", content: image },
 		{ property: "og:image:width", content: "1200" },
 		{ property: "og:image:height", content: "630" },
-		{
-			property: "og:image:alt",
-			content: `${app.name} — ${getMessages(lang).common.appTagline}`,
-		},
+		{ property: "og:image:alt", content: alt },
 		{ name: "twitter:image", content: image },
 	];
 };
@@ -38,17 +47,24 @@ const baseMeta = ({
 	lang,
 	title,
 	description,
+	card,
 }: {
 	lang: Locale;
 	title: string;
 	description: string;
+	card?: OgCard;
 }) => [
 	{ title },
 	{ name: "description", content: description },
 	{ property: "og:title", content: title },
 	{ property: "og:description", content: description },
 	{ property: "og:locale", content: ogLocales[lang] },
-	...ogImageMeta(lang),
+	...ogImageMeta({
+		lang,
+		card,
+		// The app's card shows the brand; a shared link's card shows what was shared.
+		alt: card ? title : `${app.name} — ${getMessages(lang).common.appTagline}`,
+	}),
 ];
 
 /**
@@ -69,6 +85,7 @@ export const pageMeta = ({
 	description,
 	path,
 	noindex = false,
+	card,
 }: {
 	lang: Locale;
 	title: string;
@@ -77,6 +94,7 @@ export const pageMeta = ({
 	path?: string;
 	/** Keep the screen out of search results without hiding its link preview. */
 	noindex?: boolean;
+	card?: OgCard;
 }) => {
 	const fullTitle = `${title} — ${app.name}`;
 	const summary = description ?? app.description[lang];
@@ -85,7 +103,7 @@ export const pageMeta = ({
 	return {
 		meta: [
 			...(noindex ? [{ name: "robots", content: "noindex" }] : []),
-			...baseMeta({ lang, title: fullTitle, description: summary }),
+			...baseMeta({ lang, title: fullTitle, description: summary, card }),
 			...(canonical ? [{ property: "og:url", content: canonical }] : []),
 		],
 		links: canonicalLinks(canonical),

@@ -25,6 +25,7 @@ export const Route = createFileRoute("/$lang/_app/bills/import")({
 			title: messages.bills.importPreviewTitle,
 			description: messages.bills.importPreviewBody,
 			noindex: true,
+			card: "bills",
 		});
 	},
 	component: ImportRoute,

@@ -210,7 +210,8 @@ src/
 └─ router.tsx
 ```
 
-Also: `public/icons/**`, `public/robots.txt`, `public/sitemap.xml` and `public/og-{es,en}.png`
+Also: `public/icons/**`, `public/robots.txt`, `public/sitemap.xml`, `public/og-{es,en}.png` and the shared-link cards
+`public/og-{bills,decks}-{es,en}.png`
 (static assets); the PWA manifest is
 generated from `app.name` by a Vite plugin — never commit a manifest with the name in it.
 

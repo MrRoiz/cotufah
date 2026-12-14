@@ -416,6 +416,9 @@ placeholders, dead copy, superseded helpers) in the same change.
   `useArrowFunction` only covers function *expressions* (declarations are not linted yet), so
   keep the shape by hand; route components are declared before `createFileRoute` because
   arrows are not hoisted.
+- **Conditional classes go in a `cn` object**, class name to boolean:
+  `cn("base", { "bg-primary": isActive, "opacity-50": !isActive })`, never a ternary or `&&`
+  inside `cn`.
 - Kebab-case filenames; named exports (`export const AppShell = ...`), not default exports.
 - Route files export `Route = createFileRoute(...)`; components are arrow consts.
 - Comments explain *why*, especially where a choice is non-obvious (e.g. the

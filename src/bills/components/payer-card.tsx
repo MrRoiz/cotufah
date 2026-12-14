@@ -33,7 +33,7 @@ export const PayerCard = ({
 	const { name: from, seat } = findPerson(bill, fromId);
 	const isPaid = (transfer: Transfer) =>
 		bill.paidTransfers.includes(transfer.key);
-	const total = transfers.reduce((sum, t) => sum + t.amount, 0);
+	const total = transfers.reduce((sum, transfer) => sum + transfer.amount, 0);
 	const paidCount = transfers.filter(isPaid).length;
 	const isAllPaid = paidCount === transfers.length;
 	const single = transfers.length === 1 ? transfers[0] : undefined;

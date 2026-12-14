@@ -255,7 +255,7 @@ export const es: Messages = {
 		settledNow: "¡Saldada! Desde ya es de solo lectura.",
 		noTransfers: "Nadie le debe a nadie.",
 		allMarked:
-			"Todos los pagos están marcados. Desmarca uno o edita los gastos.",
+			"Todos los pagos están marcados. Desmarca uno para cambiar algo.",
 		pays: "{from} le paga a {to}",
 		paid: "Pagado",
 		paidLabel: "Pagado: {from} a {to}",
@@ -271,7 +271,6 @@ export const es: Messages = {
 		readOnly: "Solo lectura. Todos quedaron a paz y salvo el {date}.",
 		paymentsTitle: "Pagos",
 		paidLine: "{from} le pagó a {to}",
-		reopen: "Reabrir",
 		shareKicker: "Compartir cuenta",
 		shareSteps: [
 			"Escanean con la cámara",
@@ -374,6 +373,11 @@ export const es: Messages = {
 		removeShort: "Quitar",
 		removeArmed: "Toca otra vez",
 		removeArmedLabel: "Toca otra vez para quitar a {name}",
+		frozenBill:
+			"Para agregar o cambiar gastos o personas, desmarca los pagos en «Así quedan».",
+		budgetExpenseShort:
+			"Con este gasto no alcanza. Igual lo puedes guardar: alguien tendrá que subir su límite o pasarse a «Lo justo» en «Así quedan».",
+		frozenSummary: "{total} en total · {done} de {count} pagos hechos",
 	},
 	home: {
 		kicker: "Pa' tu parche",

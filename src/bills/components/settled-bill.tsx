@@ -1,4 +1,4 @@
-import { CheckIcon, LockIcon, LockOpenIcon } from "lucide-react";
+import { CheckIcon, LockIcon, Undo2Icon } from "lucide-react";
 import { billMoney } from "@/bills/bill-money";
 import { ExpenseCard } from "@/bills/components/expense-card";
 import { ShareBillButton } from "@/bills/components/share-bill-button";
@@ -17,17 +17,20 @@ import { Kicker } from "@/ui/kicker";
 const listClass =
 	"flex flex-col divide-y-2 divide-border rounded-xl border-2 border-border bg-card";
 
-/** A settled bill: everything it was, nothing to tap but share and reopen. */
+/**
+ * A settled bill: everything it was, nothing to tap but share and "undo",
+ * which takes the last payment back and opens it again.
+ */
 export const SettledBill = ({
 	bill,
 	lang,
 	settledAt,
-	onReopen,
+	onUndo,
 }: {
 	bill: Bill;
 	lang: Locale;
 	settledAt: number;
-	onReopen: () => void;
+	onUndo: () => void;
 }) => {
 	const messages = getMessages(lang);
 	const money = billMoney(bill, lang);
@@ -43,12 +46,12 @@ export const SettledBill = ({
 				<div className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-2.5">
 					<Button
 						className="border-foreground"
-						onClick={onReopen}
+						onClick={onUndo}
 						size="lg"
 						variant="outline"
 					>
-						<LockOpenIcon aria-hidden="true" />
-						{messages.bills.reopen}
+						<Undo2Icon aria-hidden="true" />
+						{messages.bills.undo}
 					</Button>
 					<ShareBillButton bill={bill} lang={lang} />
 				</div>

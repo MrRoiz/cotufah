@@ -27,10 +27,14 @@ server.
 
 Write down who paid what and Cuentas says who pays whom, in as few transfers as possible.
 An expense can have **several payers**, and anyone can be **left out** of it: they pay
-nothing for it and the rest absorb their part. Mark each transfer as paid; the last one
-**settles** the bill, which is read-only until someone reopens it. Pesos are whole numbers
-and dollars keep their cents. A bill lives on the phone and travels to the others the same
-way a deck does: inside a link or a QR code.
+nothing for it and the rest absorb their part. Someone can also **put in more** or **have a
+limit**: what a limit leaves uncovered is shared by the others, an extra comes off their
+parts, and each payer's card says why their part moved. When everyone has a limit, a
+counter shows whether the limits cover the bill. Mark each transfer as paid. The first mark
+freezes the split (names can still change) until the marks are taken back, and the last one
+**settles** the bill, which is read-only until someone undoes the last payment. Pesos are
+whole numbers and dollars keep their cents. A bill lives on the phone and travels to the
+others the same way a deck does: inside a link or a QR code.
 
 ## Run it locally
 

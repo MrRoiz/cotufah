@@ -67,7 +67,8 @@ handing work off.
 |---|---|
 | `bills/settlement/` | splits and leftovers, balances, greedy transfers, grouping them by payer, companions and covers, limits and extras (expected numbers from a separate reference implementation), random-bill invariants |
 | `bills/split-lines/` | the lines that explain a split: limits and extras, companions, why someone's part moved |
-| `bills/bill-edits/` | paid marks and which taps ask first, settling, undo, reopen, the freeze once a payment is marked, limits and extras, ids, companions |
+| `bills/settle-status/` | the line under the settle button: transfers, then payments made once the split is frozen |
+| `bills/bill-edits/` | paid marks and which taps ask first, settling, undo, the freeze once a payment is marked, limits and extras, ids, companions |
 | `bills/money/` | reading typed amounts (COP and USD), formatting, round trips |
 | `bills/share-bill/` | share-link round trips (limits and extras too), old links, QR size, rejecting broken or hostile links, dropping paid marks that match no transfer |
 
@@ -158,10 +159,12 @@ src/
 │  ├─ test-bill.ts        # test-only builder: bills written with names
 │  ├─ split-lines/        # the split's lines: limits and extras, companions, why a part moved (+ test.ts)
 │  ├─ people.ts           # findPerson (name + seat), billParticipants (people + companions), leftOutNames
-│  ├─ {bill-money,format-day,settle-status,split-summary,write-error}.ts
+│  ├─ settle-status/      # where the settling stands, and the line under the settle button (+ test.ts)
+│  ├─ {bill-money,format-day,split-summary,write-error}.ts
 │  ├─ components/{bill-card,bill-editor,bill-not-found,bills-empty,people-field}.tsx
 │  ├─ components/{person-chip,add-person-chip,person-sheet,companions-field,name-field}.tsx
 │  ├─ components/{person-name-field,person-fields,companions-note,remove-person-button,lock-note}.tsx
+│  ├─ components/{bill-name-field,hosts-lines}.tsx
 │  ├─ components/{expense-list,expense-card,expense-sheet,payers-field,participants-field}.tsx
 │  ├─ components/{adjust-fields,budget-counter}.tsx
 │  ├─ components/{payer-list,payer-card,payer-details,paid-button,paid-count,reason-line}.tsx
@@ -323,7 +326,11 @@ first one freezes the split: every edit that would move money (expenses, people,
 limits and extras) returns the bill unchanged until every mark is taken back (`isFrozen`);
 names can still change. The first mark and any unmark from a payer's card ask in a sheet
 first (`paidCheck`): the first one says it freezes the split, and taking back the only mark
-says it unfreezes it. «Deshacer» on a settled bill takes the newest mark back at once.
+says it unfreezes it. «Deshacer» on a settled bill takes the newest mark back at once. While
+frozen the screens say so with a lock note: no one joins, expenses don't open and none is
+added, and someone's sheet only renames. The shared counter (`getBudget`) shows on the bill
+when everyone in the bill's expenses has a limit, and in the expense sheet with the expense as typed
+(going over warns but still saves).
 Marking the last transfer sets `settledAt`, and a short bill never
 settles. Every edit saves immediately. A
 bill is shared like a deck: the whole bill inside `/bills/import?d=<deflate-raw + base64url>`.

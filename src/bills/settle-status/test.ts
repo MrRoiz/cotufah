@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+
+import { togglePaid } from "@/bills/bill-edits";
+import { billMoney } from "@/bills/bill-money";
+import { settleLine } from "@/bills/settle-status";
+import { getTransfers } from "@/bills/settlement";
+import { testBill } from "@/bills/test-bill";
+import { getMessages } from "@/i18n";
+
+const bill = testBill({
+	people: ["Ana", "Beto", "Caro", "Dani"],
+	expenses: [{ name: "Cena", paid: { Dani: 200_000 } }],
+	adjust: { Ana: { cap: 20_000 }, Beto: { extra: 30_000 } },
+});
+
+// The currency format puts a no-break space after "$".
+const pesos = billMoney(bill, "es");
+
+describe("settleLine: the line under the settle button", () => {
+	it("counts the transfers, then the payments made once one is marked", () => {
+		expect(settleLine({ bill, lang: "es" })).toBe(
+			`${pesos(200_000)} en total · 3 transferencias`,
+		);
+		const [first] = getTransfers(bill);
+		const marked = togglePaid({ bill, key: first?.key ?? "", now: 1 });
+		expect(settleLine({ bill: marked, lang: "es" })).toBe(
+			`${pesos(200_000)} en total · 1 de 3 pagos hechos`,
+		);
+	});
+
+	it("says there is nothing yet without expenses", () => {
+		const empty = testBill({ people: ["Ana", "Beto"] });
+		expect(settleLine({ bill: empty, lang: "en" })).toBe(
+			getMessages("en").bills.nothingToSettle,
+		);
+	});
+});

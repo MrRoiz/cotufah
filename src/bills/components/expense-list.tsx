@@ -1,7 +1,7 @@
-import { PlusIcon } from "lucide-react";
+import { LockIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 
-import { removeExpense, saveExpense } from "@/bills/bill-edits";
+import { isFrozen, removeExpense, saveExpense } from "@/bills/bill-edits";
 import { ExpenseCard } from "@/bills/components/expense-card";
 import { ExpenseSheet } from "@/bills/components/expense-sheet";
 import {
@@ -28,7 +28,9 @@ export const ExpenseList = ({
 	const messages = getMessages(lang);
 	const [editing, setEditing] = useState<Editing | null>(null);
 	const hasCrew = bill.people.length >= MIN_PEOPLE;
-	const canAdd = hasCrew && bill.expenses.length < MAX_EXPENSES;
+	// A frozen split keeps its expenses as they are: none opens, none is added.
+	const frozen = isFrozen(bill);
+	const canAdd = !frozen && hasCrew && bill.expenses.length < MAX_EXPENSES;
 
 	return (
 		<section className="flex flex-col gap-3">
@@ -36,15 +38,29 @@ export const ExpenseList = ({
 				{messages.bills.expensesTitle}
 			</h2>
 
-			{bill.expenses.map((expense) => (
-				<ExpenseCard
-					bill={bill}
-					expense={expense}
-					key={expense.id}
-					lang={lang}
-					onOpen={() => setEditing({ kind: "edit", expense })}
-				/>
-			))}
+			{frozen ? (
+				// Read-only, like a settled bill's list: one card, a row per expense.
+				<div className="flex flex-col divide-y-2 divide-border rounded-xl border-2 border-border bg-card">
+					{bill.expenses.map((expense) => (
+						<ExpenseCard
+							bill={bill}
+							expense={expense}
+							key={expense.id}
+							lang={lang}
+						/>
+					))}
+				</div>
+			) : (
+				bill.expenses.map((expense) => (
+					<ExpenseCard
+						bill={bill}
+						expense={expense}
+						key={expense.id}
+						lang={lang}
+						onOpen={() => setEditing({ kind: "edit", expense })}
+					/>
+				))
+			)}
 
 			<button
 				className="flex min-h-14 items-center justify-center gap-2 rounded-xl border-2 border-input border-dashed px-4 font-extrabold text-muted-foreground disabled:opacity-60"
@@ -52,7 +68,11 @@ export const ExpenseList = ({
 				onClick={() => setEditing({ kind: "new" })}
 				type="button"
 			>
-				<PlusIcon aria-hidden="true" className="size-5" />
+				{frozen ? (
+					<LockIcon aria-hidden="true" className="size-4.5" />
+				) : (
+					<PlusIcon aria-hidden="true" className="size-5" />
+				)}
 				{messages.bills.addExpense}
 			</button>
 			{hasCrew ? null : (

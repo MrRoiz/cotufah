@@ -1,22 +1,27 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
 
-import { renameBill } from "@/bills/bill-edits";
-import { billMoney } from "@/bills/bill-money";
+import { isFrozen } from "@/bills/bill-edits";
+import { BillNameField } from "@/bills/components/bill-name-field";
+import { BudgetCounter } from "@/bills/components/budget-counter";
 import { ExpenseList } from "@/bills/components/expense-list";
+import { LockNote } from "@/bills/components/lock-note";
 import { PeopleField } from "@/bills/components/people-field";
-import { type Bill, MAX_NAME } from "@/bills/contract";
+import type { Bill } from "@/bills/contract";
 import { formatDay } from "@/bills/format-day";
-import { billTotal, getTransfers } from "@/bills/settlement";
+import { settleLine } from "@/bills/settle-status";
+import { getBudget, getSplit } from "@/bills/settlement";
 import type { Locale } from "@/config/app";
 import { getMessages, interpolate, plural } from "@/i18n";
 import { AppShell } from "@/layout/app-shell";
 import { AppPageHeader } from "@/ui/app-page-header";
 import { BackLink } from "@/ui/back-link";
-import { Input } from "@/ui/input";
 import { SummaryButton } from "@/ui/summary-button";
 
-/** An open bill: its name, the crew and the expenses, then who pays whom. */
+/**
+ * An open bill: its name, the crew and the expenses, then who pays whom. The
+ * shared counter shows once everyone in its expenses has a limit. With a
+ * payment marked only names change: no one joins, no expense opens.
+ */
 export const BillEditor = ({
 	bill,
 	lang,
@@ -30,19 +35,10 @@ export const BillEditor = ({
 	onChange: (bill: Bill) => boolean;
 }) => {
 	const messages = getMessages(lang);
-	const money = billMoney(bill, lang);
 	const navigate = useNavigate();
-	// The field keeps what is typed; the bill only takes a name that is valid.
-	const [name, setName] = useState(bill.name);
-	const hasExpenses = bill.expenses.length > 0;
-
-	const rename = (value: string) => {
-		setName(value);
-		const trimmed = value.trim();
-		if (trimmed) {
-			onChange(renameBill(bill, trimmed));
-		}
-	};
+	const frozen = isFrozen(bill);
+	const split = getSplit(bill);
+	const budget = getBudget(bill, split);
 
 	const companionCount = bill.people.reduce(
 		(sum, person) => sum + person.companions.length,
@@ -62,22 +58,11 @@ export const BillEditor = ({
 		plural(lang, bill.expenses.length, messages.bills.expenseCount),
 	].join(" · ");
 
-	const summary = hasExpenses
-		? interpolate(messages.bills.settleSummary, {
-				total: money(billTotal(bill)),
-				transfers: plural(
-					lang,
-					getTransfers(bill).length,
-					messages.bills.transferCount,
-				),
-			})
-		: messages.bills.nothingToSettle;
-
 	return (
 		<AppShell
 			footer={
 				<SummaryButton
-					disabled={!hasExpenses}
+					disabled={bill.expenses.length === 0}
 					label={messages.bills.settleCta}
 					onClick={() =>
 						navigate({
@@ -85,7 +70,7 @@ export const BillEditor = ({
 							params: { lang, billId: bill.id },
 						})
 					}
-					summary={summary}
+					summary={settleLine({ bill, split, lang })}
 				/>
 			}
 		>
@@ -102,20 +87,14 @@ export const BillEditor = ({
 			/>
 
 			<div className="flex flex-col gap-7">
-				<div className="flex flex-col gap-2">
-					<label className="font-bold text-lg" htmlFor="bill-name">
-						{messages.bills.nameLabel}
-					</label>
-					<Input
-						className="h-14 rounded-xl border-foreground px-4 font-bold text-lg"
-						id="bill-name"
-						maxLength={MAX_NAME}
-						onChange={(event) => rename(event.target.value)}
-						value={name}
-					/>
-				</div>
-
+				{frozen ? (
+					<LockNote lang={lang}>{messages.bills.frozenBill}</LockNote>
+				) : null}
+				<BillNameField bill={bill} lang={lang} onChange={onChange} />
 				<PeopleField bill={bill} lang={lang} onChange={onChange} />
+				{budget.isEveryoneCapped ? (
+					<BudgetCounter bill={bill} budget={budget} lang={lang} />
+				) : null}
 				<ExpenseList bill={bill} lang={lang} onChange={onChange} />
 
 				{error ? (

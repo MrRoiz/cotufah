@@ -1,20 +1,26 @@
 import { useState } from "react";
 
-import { addPerson, isBillFull, isNameTaken } from "@/bills/bill-edits";
+import {
+	addPerson,
+	isBillFull,
+	isFrozen,
+	isNameTaken,
+} from "@/bills/bill-edits";
 import { AddPersonChip } from "@/bills/components/add-person-chip";
+import { HostsLines } from "@/bills/components/hosts-lines";
 import { PersonChip } from "@/bills/components/person-chip";
 import { PersonSheet } from "@/bills/components/person-sheet";
 import { type Bill, MAX_PEOPLE } from "@/bills/contract";
 import { adjustLine } from "@/bills/split-lines";
 import type { Locale } from "@/config/app";
-import { formatList, getMessages, interpolate } from "@/i18n";
+import { getMessages, interpolate } from "@/i18n";
 
 const ERROR_ID = "people-error";
 
 /**
  * The bill's crew as chips, ending in "+ Agregar". Tapping a chip opens that
- * person's sheet: their name, who they pay for, and leaving the bill. Under
- * the chips, a line per person who pays for others.
+ * person's sheet: their name, who they pay for, their limit, and leaving the
+ * bill. Under the chips, a line per person who pays for others.
  */
 export const PeopleField = ({
 	bill,
@@ -31,7 +37,6 @@ export const PeopleField = ({
 	const [openId, setOpenId] = useState<string | null>(null);
 	const openSeat = bill.people.findIndex((person) => person.id === openId);
 	const openPerson = bill.people[openSeat];
-	const hosts = bill.people.filter((person) => person.companions.length > 0);
 	const isFull = isBillFull(bill);
 
 	const add = (name: string): boolean => {
@@ -69,7 +74,8 @@ export const PeopleField = ({
 						/>
 					);
 				})}
-				{isFull ? null : (
+				{/* No one joins a frozen split; sheets still open to rename. */}
+				{isFull || isFrozen(bill) ? null : (
 					<AddPersonChip
 						errorId={ERROR_ID}
 						hasError={error !== null}
@@ -98,23 +104,7 @@ export const PeopleField = ({
 				</p>
 			) : null}
 
-			{hosts.length === 0 && bill.people.length > 0 ? (
-				<p className="text-muted-foreground text-sm">
-					{messages.bills.companionsHint}
-				</p>
-			) : null}
-			{hosts.map((host) => (
-				<p className="text-muted-foreground text-sm" key={host.id}>
-					{interpolate(messages.bills.paysAlsoFor, { name: host.name })}{" "}
-					<strong className="text-foreground">
-						{formatList(
-							lang,
-							host.companions.map((companion) => companion.name),
-						)}
-					</strong>
-					.
-				</p>
-			))}
+			<HostsLines bill={bill} lang={lang} />
 
 			{openPerson ? (
 				<PersonSheet

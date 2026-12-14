@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { newExpenseId } from "@/bills/bill-edits";
+import { newExpenseId, removeExpense, saveExpense } from "@/bills/bill-edits";
 import {
 	type Bill,
 	type Expense,
@@ -9,6 +9,7 @@ import {
 } from "@/bills/contract";
 import { formatAmountInput, parseAmount } from "@/bills/money";
 import { billParticipants, findPerson } from "@/bills/people";
+import { getBudget } from "@/bills/settlement";
 import type { Locale } from "@/config/app";
 import { getMessages, interpolate } from "@/i18n";
 
@@ -84,6 +85,8 @@ export const useExpenseDraft = ({
 		);
 	};
 
+	const id = expense?.id ?? newExpenseId(bill);
+
 	/** The expense to save, or `null` after showing what is missing. */
 	const build = (): Expense | null => {
 		const problem = findProblem();
@@ -92,7 +95,7 @@ export const useExpenseDraft = ({
 			return null;
 		}
 		const parsed = expenseSchema.safeParse({
-			id: expense?.id ?? newExpenseId(bill),
+			id,
 			name,
 			payments: parsedPayments,
 			participantIds,
@@ -103,6 +106,21 @@ export const useExpenseDraft = ({
 		}
 		return parsed.data;
 	};
+
+	// The shared counter counts this expense as typed so far, saved or not.
+	// With nobody in it there is no one to split over, so it counts as absent.
+	const typed = parsedPayments.flatMap(({ personId, amount }) =>
+		amount ? [{ personId, amount }] : [],
+	);
+	const withDraft =
+		participantIds.length === 0
+			? removeExpense(bill, id)
+			: saveExpense(bill, {
+					id,
+					name,
+					payments: typed,
+					participantIds,
+				});
 
 	const findProblem = (): string | null => {
 		if (!name.trim()) {
@@ -137,6 +155,7 @@ export const useExpenseDraft = ({
 		setAmount,
 		toggleParticipant,
 		build,
+		budget: getBudget(withDraft),
 	};
 };
 

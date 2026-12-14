@@ -296,15 +296,6 @@ export const keepCurrentMarks = (bill: Bill): Bill => {
 };
 
 /**
- * Out of "settled"; the split stays frozen until its paid marks are taken
- * back too.
- */
-export const reopenBill = (bill: Bill): Bill => ({
-	...bill,
-	settledAt: undefined,
-});
-
-/**
  * Takes back the newest paid mark (marks are kept in the order they were
  * made), which also reopens a settled bill.
  */
@@ -317,7 +308,7 @@ export const undoLastPaid = ({
 }): Bill => {
 	const lastKey = bill.paidTransfers.at(-1);
 	if (lastKey === undefined) {
-		return reopenBill(bill);
+		return { ...bill, settledAt: undefined };
 	}
 	return togglePaid({ bill, key: lastKey, now });
 };

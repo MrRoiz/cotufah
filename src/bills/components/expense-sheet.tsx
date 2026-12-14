@@ -1,5 +1,6 @@
 import { Trash2Icon } from "lucide-react";
 
+import { BudgetCounter } from "@/bills/components/budget-counter";
 import { ParticipantsField } from "@/bills/components/participants-field";
 import { PayersField } from "@/bills/components/payers-field";
 import { type Bill, type Expense, MAX_NAME } from "@/bills/contract";
@@ -18,7 +19,11 @@ import {
 } from "@/ui/sheet";
 import { useArmedConfirm } from "@/ui/use-armed-confirm";
 
-/** Writing or editing one expense: what for, who paid, who is in. */
+/**
+ * Writing or editing one expense: what for, who paid, who is in. When
+ * everyone in the bill's expenses has a limit, the shared counter counts this
+ * one as it is typed; going over warns but still saves.
+ */
 export const ExpenseSheet = ({
 	bill,
 	expense,
@@ -83,6 +88,14 @@ export const ExpenseSheet = ({
 
 					<PayersField bill={bill} draft={draft} lang={lang} />
 					<ParticipantsField bill={bill} draft={draft} lang={lang} />
+
+					{draft.budget.isEveryoneCapped ? (
+						<BudgetCounter bill={bill} budget={draft.budget} lang={lang}>
+							{draft.budget.missing > 0 ? (
+								<p className="text-sm">{messages.bills.budgetExpenseShort}</p>
+							) : null}
+						</BudgetCounter>
+					) : null}
 
 					{draft.error ? (
 						<p className="font-bold text-destructive text-sm" role="alert">

@@ -252,7 +252,7 @@ export const en = {
 		},
 		settledNow: "Settled! It is read-only from now on.",
 		noTransfers: "Nobody owes anybody.",
-		allMarked: "Every payment is marked. Unmark one or edit the expenses.",
+		allMarked: "Every payment is marked. Unmark one to change something.",
 		pays: "{from} pays {to}",
 		paid: "Paid",
 		paidLabel: "Paid: {from} to {to}",
@@ -268,7 +268,6 @@ export const en = {
 		readOnly: "Read-only. Everyone was square on {date}.",
 		paymentsTitle: "Payments",
 		paidLine: "{from} paid {to}",
-		reopen: "Reopen",
 		shareKicker: "Share bill",
 		shareSteps: ["They scan it", "They check the bill", "They keep it"],
 		sharePrivacy: "The bill travels inside the link: no server ever sees it.",
@@ -366,6 +365,11 @@ export const en = {
 		removeShort: "Remove",
 		removeArmed: "Tap again",
 		removeArmedLabel: "Tap again to remove {name}",
+		frozenBill:
+			"To add or change expenses or people, unmark the payments in “Here is how it ends”.",
+		budgetExpenseShort:
+			"With this expense it doesn't add up. You can still save it: someone will have to raise their limit or switch to “Fair share” in “Here is how it ends”.",
+		frozenSummary: "{total} in total · {done} of {count} payments made",
 	},
 	home: {
 		kicker: "For your crew",

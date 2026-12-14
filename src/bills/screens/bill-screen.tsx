@@ -1,4 +1,4 @@
-import { reopenBill } from "@/bills/bill-edits";
+import { undoLastPaid } from "@/bills/bill-edits";
 import { BillEditor } from "@/bills/components/bill-editor";
 import { BillNotFound } from "@/bills/components/bill-not-found";
 import { SettledBill } from "@/bills/components/settled-bill";
@@ -24,7 +24,7 @@ export const BillScreen = ({
 			<SettledBill
 				bill={bill}
 				lang={lang}
-				onReopen={() => update(reopenBill(bill))}
+				onUndo={() => update(undoLastPaid({ bill, now: Date.now() }))}
 				settledAt={bill.settledAt}
 			/>
 		);

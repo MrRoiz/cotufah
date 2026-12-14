@@ -14,7 +14,6 @@ import {
 	removeExpense,
 	removePerson,
 	renamePerson,
-	reopenBill,
 	saveExpense,
 	setAdjust,
 	togglePaid,
@@ -120,15 +119,11 @@ describe("paid marks and settling", () => {
 		expect(undoLastPaid({ bill, now: NOW }).settledAt).toBeUndefined();
 	});
 
-	it("reopen keeps the marks; the next toggle decides again", () => {
-		const reopened = reopenBill(payAll(twoDebts()));
-		expect(reopened.settledAt).toBeUndefined();
-		expect(reopened.paidTransfers).toHaveLength(2);
-
-		const key = keyOf(reopened, "Beto → Ana 50000");
-		const off = togglePaid({ bill: reopened, key, now: NOW });
-		const on = togglePaid({ bill: off, key, now: NOW + 1 });
-		expect(on.settledAt).toBe(NOW + 1);
+	it("undo after settling reopens with the other marks kept", () => {
+		const undone = undoLastPaid({ bill: payAll(twoDebts()), now: NOW });
+		expect(undone.settledAt).toBeUndefined();
+		expect(undone.paidTransfers).toHaveLength(1);
+		expect(isFrozen(undone)).toBe(true);
 	});
 });
 
@@ -205,11 +200,10 @@ describe("a paid mark freezes the split", () => {
 		expect(removeExpense(open, "e1").expenses).toHaveLength(1);
 	});
 
-	it("a reopened bill stays frozen until its marks are taken back", () => {
-		const reopened = reopenBill(payAll(twoDebts()));
-		expect(reopened.settledAt).toBeUndefined();
-		expect(isFrozen(reopened)).toBe(true);
-		expect(addPerson(reopened, "Eli")).toBe(reopened);
+	it("a settled bill stays frozen until its marks are taken back", () => {
+		const settled = payAll(twoDebts());
+		expect(isFrozen(settled)).toBe(true);
+		expect(addPerson(settled, "Eli")).toBe(settled);
 	});
 
 	it("a new expense gets the next free id, never a used one", () => {

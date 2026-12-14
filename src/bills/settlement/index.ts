@@ -70,10 +70,13 @@ export const splitAmount = (amount: number, count: number): number[] => {
  * One expense's split: each participant's part, in participant order. Pass
  * `everyone` (the bill's participants) when splitting many expenses of the same bill.
  */
-export const splitExpense = (
+const splitExpense = (
 	bill: Bill,
-	{ participantIds, total }: { participantIds: string[]; total: number },
-	everyone: Participant[] = billParticipants(bill),
+	{
+		participantIds,
+		total,
+		everyone = billParticipants(bill),
+	}: { participantIds: string[]; total: number; everyone?: Participant[] },
 ): { participant: Participant; amount: number }[] => {
 	const ids = new Set(participantIds);
 	const participants = everyone.filter((participant) =>
@@ -222,11 +225,11 @@ export const getSplit = (bill: Bill): Split => {
 			}
 		}
 
-		const parts = splitExpense(
-			bill,
-			{ participantIds: expense.participantIds, total: expenseTotal(expense) },
+		const parts = splitExpense(bill, {
+			participantIds: expense.participantIds,
+			total: expenseTotal(expense),
 			everyone,
-		);
+		});
 		for (const { participant, amount } of parts) {
 			const host = entries.get(participant.hostId);
 			if (!host) {

@@ -20,6 +20,7 @@ export const es: Messages = {
 		light: "Claro",
 		dark: "Oscuro",
 		system: "Sistema",
+		closeNotice: "Cerrar aviso",
 	},
 	gate: {
 		badge: "Solo celular",

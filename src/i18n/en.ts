@@ -21,6 +21,7 @@ export const en = {
 		light: "Light",
 		dark: "Dark",
 		system: "System",
+		closeNotice: "Close notice",
 	},
 	gate: {
 		badge: "Phone only",

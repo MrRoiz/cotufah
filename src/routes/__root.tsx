@@ -3,7 +3,7 @@ import { createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { lazy, Suspense } from "react";
 import { app } from "@/config/app";
-import { localeFromPath } from "@/i18n";
+import { getMessages, localeFromPath } from "@/i18n";
 import { QueryProvider } from "@/providers/query-provider";
 import { ThemeProvider } from "@/providers/theme-provider";
 import appCss from "@/styles.css?url";
@@ -26,7 +26,7 @@ const RootDocument = ({ children }: { children: React.ReactNode }) => {
 					<QueryProvider>
 						{children}
 						<Suspense fallback={null}>
-							<Toaster />
+							<Toaster closeLabel={getMessages(locale).common.closeNotice} />
 						</Suspense>
 						{import.meta.env.DEV ? <Devtools /> : null}
 					</QueryProvider>

@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { PlusIcon } from "lucide-react";
+import { Loader2Icon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 
 import { BillCard } from "@/bills/components/bill-card";
@@ -21,6 +21,10 @@ export const BillsScreen = ({ lang }: { lang: Locale }) => {
 	const navigate = useNavigate();
 	const { bills, save, remove } = useSavedBills();
 	const [error, setError] = useState<string | null>(null);
+	// Saved before navigating, so it would flash in the list while the bill route loads.
+	const [openingId, setOpeningId] = useState<string | null>(null);
+	const isOpening = openingId !== null;
+	const listedBills = bills.filter((bill) => bill.id !== openingId);
 
 	const create = () => {
 		const now = Date.now();
@@ -31,8 +35,10 @@ export const BillsScreen = ({ lang }: { lang: Locale }) => {
 			}),
 			now,
 		});
+		setOpeningId(bill.id);
 		const failure = save(bill);
 		if (failure) {
+			setOpeningId(null);
 			setError(writeError(failure, lang));
 			return;
 		}
@@ -55,13 +61,19 @@ export const BillsScreen = ({ lang }: { lang: Locale }) => {
 
 			<div className="flex flex-col gap-4">
 				<Button
+					aria-busy={isOpening}
 					className="w-full rounded-xl"
+					disabled={isOpening}
 					onClick={create}
 					size="lg"
 					type="button"
 					variant="sticker"
 				>
-					<PlusIcon aria-hidden="true" />
+					{isOpening ? (
+						<Loader2Icon aria-hidden="true" className="animate-spin" />
+					) : (
+						<PlusIcon aria-hidden="true" />
+					)}
 					{messages.bills.create}
 				</Button>
 
@@ -71,9 +83,9 @@ export const BillsScreen = ({ lang }: { lang: Locale }) => {
 					</p>
 				) : null}
 
-				{bills.length > 0 ? (
+				{listedBills.length > 0 ? (
 					<ul className="flex flex-col gap-3">
-						{bills.map((bill) => (
+						{listedBills.map((bill) => (
 							<BillCard
 								bill={bill}
 								key={bill.id}

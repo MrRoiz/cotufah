@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { type PaidCheck, paidCheck, togglePaid } from "@/bills/bill-edits";
 import { PaidCheckSheet } from "@/bills/components/paid-check-sheet";
@@ -54,6 +55,8 @@ export const PayerList = ({
 						onToggle={({ key }) => {
 							const check = paidCheck({ bill, key });
 							if (check) {
+								// A notice left from the table would sit over the question.
+								toast.dismiss();
 								setAsked({ key, check });
 							} else {
 								toggle(key);

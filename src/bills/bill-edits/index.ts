@@ -250,6 +250,26 @@ export const togglePaid = ({
 	return { ...next, settledAt: isEveryonePaid(next) ? now : undefined };
 };
 
+/**
+ * Whether tapping "paid" on a transfer asks first. The first mark freezes the
+ * split, so it says so; unmarking asks in case the money already moved, and
+ * says when it would unfreeze the split. Every other mark is one tap.
+ */
+export type PaidCheck = "firstMark" | "unmark" | "unmarkLast";
+
+export const paidCheck = ({
+	bill,
+	key,
+}: {
+	bill: Bill;
+	key: string;
+}): PaidCheck | null => {
+	if (bill.paidTransfers.includes(key)) {
+		return bill.paidTransfers.length === 1 ? "unmarkLast" : "unmark";
+	}
+	return isFrozen(bill) ? null : "firstMark";
+};
+
 const isEveryonePaid = (
 	bill: Bill,
 	transfers: Transfer[] = getTransfers(bill),

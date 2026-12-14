@@ -338,6 +338,24 @@ export const en = {
 		tapToAdjust: "Tap someone to adjust",
 		cardWith: "With {names}'s part",
 		cardWithMore: "{names} and {count} more",
+		paidCheck: {
+			firstMark: {
+				title: "Already paid?",
+				transfer: "{from} pays {to}",
+				body: "It's the first payment, so from here the bill stays put: no changing expenses, people, limits or who puts in more. That way nobody ends up paying something other than what they already paid.",
+				note: "If something needs to change later, unmark the payments and that's it.",
+				cancel: "Not yet",
+				confirm: "Yes, paid",
+			},
+			unmark: {
+				title: "Sure they didn't pay?",
+				transfer: "{from} paid {to}",
+				body: "If it was a slip of the thumb, unmark it. If the money already moved, better leave it: nobody wants to pay twice.",
+				last: "It's the only payment marked: once it's gone you can change what each one puts in again.",
+				cancel: "Leave it",
+				confirm: "Yes, unmark",
+			},
+		},
 	},
 	home: {
 		kicker: "For your crew",

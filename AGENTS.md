@@ -67,7 +67,7 @@ handing work off.
 |---|---|
 | `bills/settlement/` | splits and leftovers, balances, greedy transfers, grouping them by payer, companions and covers, limits and extras (expected numbers from a separate reference implementation), random-bill invariants |
 | `bills/split-lines/` | the lines that explain a split: limits and extras, companions, why someone's part moved |
-| `bills/bill-edits/` | paid marks, settling, undo, reopen, the freeze once a payment is marked, limits and extras, ids, companions |
+| `bills/bill-edits/` | paid marks and which taps ask first, settling, undo, reopen, the freeze once a payment is marked, limits and extras, ids, companions |
 | `bills/money/` | reading typed amounts (COP and USD), formatting, round trips |
 | `bills/share-bill/` | share-link round trips (limits and extras too), old links, QR size, rejecting broken or hostile links, dropping paid marks that match no transfer |
 
@@ -163,7 +163,8 @@ src/
 │  ├─ components/{person-chip,add-person-chip,person-sheet,companions-field,name-field}.tsx
 │  ├─ components/{expense-list,expense-card,expense-sheet,payers-field,participants-field}.tsx
 │  ├─ components/{adjust-fields,budget-counter}.tsx
-│  ├─ components/{payer-card,payer-details,paid-button,paid-count,reason-line}.tsx
+│  ├─ components/{payer-list,payer-card,payer-details,paid-button,paid-count,reason-line}.tsx
+│  ├─ components/paid-check-sheet.tsx
 │  ├─ components/{balances-table,balance-row,adjust-row,settled-bill,share-bill-button}.tsx
 │  ├─ hooks/{use-saved-bills,use-saved-bill,use-expense-draft,use-adjust-draft}.ts
 │  └─ screens/{bills-screen,bill-screen,settle-screen,bill-import-screen}.tsx
@@ -319,7 +320,10 @@ carries the reasons that moved it from the fair one (`getSplit`). Settling is
 greedy (biggest debtor pays biggest creditor). A paid mark is keyed by `from>to:amount`, and the
 first one freezes the split: every edit that would move money (expenses, people, companions,
 limits and extras) returns the bill unchanged until every mark is taken back (`isFrozen`);
-names can still change. Marking the last transfer sets `settledAt`, and a short bill never
+names can still change. The first mark and any unmark from a payer's card ask in a sheet
+first (`paidCheck`): the first one says it freezes the split, and taking back the only mark
+says it unfreezes it. «Deshacer» on a settled bill takes the newest mark back at once.
+Marking the last transfer sets `settledAt`, and a short bill never
 settles. Every edit saves immediately. A
 bill is shared like a deck: the whole bill inside `/bills/import?d=<deflate-raw + base64url>`.
 

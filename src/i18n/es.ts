@@ -347,6 +347,24 @@ export const es: Messages = {
 		tapToAdjust: "Toca a alguien para ajustar",
 		cardWith: "Con la parte de {names}",
 		cardWithMore: "{names} y {count} más",
+		paidCheck: {
+			firstMark: {
+				title: "¿Ya se pagó?",
+				transfer: "{from} le paga a {to}",
+				body: "Es el primer pago, así que desde aquí las cuentas quedan quietas: nada de cambiar gastos, personas, límites ni quién pone más. Así nadie termina pagando algo distinto a lo que ya pagó.",
+				note: "Si después hay que cambiar algo, se desmarcan los pagos y listo.",
+				cancel: "Todavía no",
+				confirm: "Sí, ya pagó",
+			},
+			unmark: {
+				title: "¿Seguro que no pagó?",
+				transfer: "{from} le pagó a {to}",
+				body: "Si fue un dedazo, desmárcalo. Si la plata ya se movió, mejor déjalo así: nadie quiere pagar dos veces.",
+				last: "Es el único pago marcado: al quitarlo se puede volver a ajustar cuánto pone cada uno.",
+				cancel: "Mejor no",
+				confirm: "Sí, desmarcar",
+			},
+		},
 	},
 	home: {
 		kicker: "Pa' tu parche",

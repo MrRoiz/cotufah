@@ -9,6 +9,7 @@ import {
 	isFrozen,
 	isNameTaken,
 	newExpenseId,
+	paidCheck,
 	removeCompanion,
 	removeExpense,
 	removePerson,
@@ -128,6 +129,27 @@ describe("paid marks and settling", () => {
 		const off = togglePaid({ bill: reopened, key, now: NOW });
 		const on = togglePaid({ bill: off, key, now: NOW + 1 });
 		expect(on.settledAt).toBe(NOW + 1);
+	});
+});
+
+describe("paidCheck: which taps ask first", () => {
+	const bill = twoDebts();
+	const lunch = keyOf(bill, "Beto → Ana 50000");
+	const taxi = keyOf(bill, "Dani → Caro 30000");
+	const one = togglePaid({ bill, key: lunch, now: NOW });
+	const both = togglePaid({ bill: one, key: taxi, now: NOW });
+
+	it("the first mark asks, because it freezes the split", () => {
+		expect(paidCheck({ bill, key: lunch })).toBe("firstMark");
+	});
+
+	it("the marks after it are one tap", () => {
+		expect(paidCheck({ bill: one, key: taxi })).toBeNull();
+	});
+
+	it("unmarking asks, and says when it is the only mark", () => {
+		expect(paidCheck({ bill: both, key: lunch })).toBe("unmark");
+		expect(paidCheck({ bill: one, key: lunch })).toBe("unmarkLast");
 	});
 });
 

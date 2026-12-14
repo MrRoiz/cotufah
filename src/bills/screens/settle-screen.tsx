@@ -1,22 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import { LockIcon } from "lucide-react";
-import { togglePaid, undoLastPaid } from "@/bills/bill-edits";
+import { undoLastPaid } from "@/bills/bill-edits";
 import { billMoney } from "@/bills/bill-money";
 import { BalancesTable } from "@/bills/components/balances-table";
 import { BillNotFound } from "@/bills/components/bill-not-found";
 import { BudgetCounter } from "@/bills/components/budget-counter";
-import { PayerCard } from "@/bills/components/payer-card";
+import { PayerList } from "@/bills/components/payer-list";
 import { ShareBillButton } from "@/bills/components/share-bill-button";
 import { useSavedBill } from "@/bills/hooks/use-saved-bill";
 import { settleStatus } from "@/bills/settle-status";
-import {
-	balanceOf,
-	billTotal,
-	getBudget,
-	getSplit,
-	getTransfers,
-	groupByPayer,
-} from "@/bills/settlement";
+import { billTotal, getBudget, getSplit } from "@/bills/settlement";
 import type { Locale } from "@/config/app";
 import { getMessages } from "@/i18n";
 import { AppShell } from "@/layout/app-shell";
@@ -27,9 +20,10 @@ import { Kicker } from "@/ui/kicker";
 
 /**
  * Who pays whom: one receipt-like card per payer, with a "paid" mark per
- * transfer. Marking the last one settles the bill; "undo" right there takes
- * that last mark back. Below, the table where tapping someone sets how much
- * they put in, until the first payment is marked.
+ * transfer. The first mark and any unmark from a card ask first. Marking
+ * the last one settles the bill; "undo" right there takes it back at once.
+ * Below, the table where tapping someone sets how much they put in, until
+ * the first payment is marked.
  */
 export const SettleScreen = ({
 	lang,
@@ -125,22 +119,7 @@ export const SettleScreen = ({
 						<p className="text-sm">{messages.bills.shortBody}</p>
 					</BudgetCounter>
 				) : (
-					<ol className="flex flex-col gap-2.5">
-						{groupByPayer(getTransfers(bill, split)).map((group) => (
-							<PayerCard
-								balance={balanceOf(split, group.fromId)}
-								bill={bill}
-								group={group}
-								key={group.fromId}
-								lang={lang}
-								onToggle={(transfer) =>
-									update(
-										togglePaid({ bill, key: transfer.key, now: Date.now() }),
-									)
-								}
-							/>
-						))}
-					</ol>
+					<PayerList bill={bill} lang={lang} onChange={update} split={split} />
 				)}
 
 				{error ? (

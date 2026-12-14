@@ -16,6 +16,14 @@ export type Reason =
 	/** What others' extras took off their part (negative). */
 	| { kind: "extraOthers"; amount: number; personIds: string[] };
 
+/** Someone's part of one expense: theirs and their companions', before any adjust. */
+export type Part = {
+	expenseId: string;
+	amount: number;
+	/** Who of theirs shares it: them and their companions, in participant order. */
+	participantIds: string[];
+};
+
 export type Balance = {
 	personId: string;
 	/** Everything this person put down. */
@@ -24,6 +32,8 @@ export type Balance = {
 	share: number;
 	/** Their part of the expenses they joined, plus their companions'. */
 	fairShare: number;
+	/** `fairShare` expense by expense, in expense order. */
+	parts: Part[];
 	/** How much of `fairShare` is for their companions. */
 	coveredShare: number;
 	/** Them and their companions who joined at least one expense. */
@@ -169,6 +179,24 @@ const pourPerHead = ({
 	return left;
 };
 
+/** Adds one participant's part to their host's line for that expense. */
+const addPart = (
+	parts: Part[],
+	{
+		expenseId,
+		amount,
+		participantId,
+	}: { expenseId: string; amount: number; participantId: string },
+) => {
+	const last = parts.at(-1);
+	if (last?.expenseId === expenseId) {
+		last.amount += amount;
+		last.participantIds.push(participantId);
+		return;
+	}
+	parts.push({ expenseId, amount, participantIds: [participantId] });
+};
+
 type Entry = Omit<Balance, "balance" | "reasons"> & {
 	adjust: Adjust | undefined;
 	capped: number;
@@ -199,6 +227,7 @@ export const getSplit = (bill: Bill): Split => {
 				paid: 0,
 				share: 0,
 				fairShare: 0,
+				parts: [],
 				coveredShare: 0,
 				heads: 0,
 				adjust: person.adjust,
@@ -236,6 +265,11 @@ export const getSplit = (bill: Bill): Split => {
 				host.heads += 1;
 			}
 			host.share += amount;
+			addPart(host.parts, {
+				expenseId: expense.id,
+				amount,
+				participantId: participant.id,
+			});
 			if (participant.isCompanion) {
 				host.coveredShare += amount;
 			}

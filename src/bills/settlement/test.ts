@@ -540,6 +540,28 @@ describe("companions: someone pays for someone else", () => {
 			Caro: -300_000,
 		});
 	});
+
+	it("keeps each expense's part, the host's and their companions' together", () => {
+		const bill = testBill({
+			people: ["Ana", "Oscar"],
+			companions: { Oscar: ["Laura"] },
+			expenses: [
+				{ name: "Cena", paid: { Ana: 90_000 } },
+				{ name: "Taxi", paid: { Oscar: 20_000 }, among: ["Laura", "Ana"] },
+			],
+		});
+		const [ana, oscar] = getBalances(bill);
+
+		expect(ana?.parts).toEqual([
+			{ expenseId: "e1", amount: 30_000, participantIds: ["p1"] },
+			{ expenseId: "e2", amount: 10_000, participantIds: ["p1"] },
+		]);
+		// Oscar sits out the taxi, so only Laura's part lands on him.
+		expect(oscar?.parts).toEqual([
+			{ expenseId: "e1", amount: 60_000, participantIds: ["p2", "c1"] },
+			{ expenseId: "e2", amount: 10_000, participantIds: ["c1"] },
+		]);
+	});
 });
 
 describe("getCovers: what a host puts in for companions", () => {
@@ -1847,6 +1869,9 @@ describe("limits and extras: 1000 random nights", () => {
 				0,
 			);
 			expect(entry.fairShare + moved).toBe(entry.share);
+			// The breakdown's expense lines add up to the fair part.
+			const parts = entry.parts.reduce((sum, part) => sum + part.amount, 0);
+			expect(parts).toBe(entry.fairShare);
 			// Someone in no expense owes only their own extra.
 			if (entry.heads === 0) {
 				const own = entry.reasons.find((reason) => reason.kind === "extraOwn");

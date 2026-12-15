@@ -31,6 +31,48 @@ export const drawText = (
 	context.fillText(shown, x, y);
 };
 
+/** The part of a canvas context that measures text. */
+type TextMeasure = {
+	font: string;
+	measureText: (text: string) => { width: number };
+};
+
+/**
+ * Splits text into the lines that fit `maxWidth` in `font`, at spaces; a word
+ * wider than the line is broken where it runs out.
+ */
+export const wrapText = (
+	context: TextMeasure,
+	{ text, font, maxWidth }: { text: string; font: string; maxWidth: number },
+): string[] => {
+	context.font = font;
+	const fits = (line: string) => context.measureText(line).width <= maxWidth;
+	const lines: string[] = [];
+	let current = "";
+
+	for (const word of text.split(" ")) {
+		const candidate = current ? `${current} ${word}` : word;
+		if (fits(candidate)) {
+			current = candidate;
+			continue;
+		}
+		if (current) {
+			lines.push(current);
+		}
+		current = word;
+		while (current.length > 1 && !fits(current)) {
+			let cut = current.length - 1;
+			while (cut > 1 && !fits(current.slice(0, cut))) {
+				cut -= 1;
+			}
+			lines.push(current.slice(0, cut));
+			current = current.slice(cut);
+		}
+	}
+	lines.push(current);
+	return lines;
+};
+
 /** Traces a box whose top and bottom are zigzag teeth, like `receipt-edge`. */
 export const tracePaper = (
 	context: CanvasRenderingContext2D,

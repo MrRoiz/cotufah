@@ -10,12 +10,15 @@ import { drawPill, drawText, tracePaper } from "@/bills/receipt-image/paint";
  * The receipt as a branded PNG for the group chat, styled like the shared-link
  * cards: the logo and name with a «Cuentas» pill on top, the receipt as a
  * tilted sticker (ink outline, hard shadow, torn edges) and the site's address
- * at the foot, so whoever sees the picture knows where it came from. Colours
- * and fonts are read from the page's tokens.
+ * at the foot, so whoever sees the picture knows where it came from. A long
+ * receipt gets a wider background, never a smaller one, so the picture stays
+ * close to a phone photo's shape; the brand above and below it grows with
+ * the picture. Colours and fonts are read from the page's
+ * tokens.
  */
 
 /** Layout in CSS pixels; the canvas is drawn at `SCALE` for sharp text. */
-const WIDTH = 360;
+const WIDTH = 420;
 const SCALE = 3;
 const MARGIN = 20;
 const HEADER_HEIGHT = 44;
@@ -26,6 +29,8 @@ const STICKER_OFFSET = 5;
 const TILT_RADIANS = (-1.5 * Math.PI) / 180;
 /** Room above and below the paper for its corners once tilted. */
 const TILT_ROOM = 12;
+/** Tallest height-to-width the picture gets; past it the background widens. */
+const MAX_RATIO = 4 / 3;
 const LOGO_SIZE = 30;
 const LOGO_PATH = "/icons/cotufa.svg";
 const FALLBACK_MONO = "ui-monospace, SFMono-Regular, Menlo, monospace";
@@ -47,47 +52,77 @@ export const drawReceipt = async ({
 	]);
 	const theme = readTheme();
 
-	const paper = {
-		left: MARGIN,
-		top: MARGIN + HEADER_HEIGHT + TILT_ROOM,
-		width: WIDTH - MARGIN * 2 - STICKER_OFFSET,
-		height: 0,
-	};
-	const blocks = receiptBlocks({
-		receipt,
-		theme,
-		left: paper.left + PAPER_PADDING,
-		right: paper.left + paper.width - PAPER_PADDING,
-	});
-	paper.height =
-		blocks.reduce((sum, block) => sum + block.height, 0) + PAPER_PADDING * 2;
-	const height =
-		paper.top + paper.height + STICKER_OFFSET + TILT_ROOM + FOOTER_HEIGHT;
-
 	const canvas = document.createElement("canvas");
-	canvas.width = WIDTH * SCALE;
-	canvas.height = height * SCALE;
 	const context = canvas.getContext("2d");
 	if (!context) {
 		throw new Error("drawReceipt: this browser has no 2D canvas");
 	}
+
+	const paperWidth = WIDTH - MARGIN * 2 - STICKER_OFFSET;
+	const blocks = receiptBlocks({
+		receipt,
+		theme,
+		measure: context,
+		left: MARGIN + PAPER_PADDING,
+		right: MARGIN + paperWidth - PAPER_PADDING,
+	});
+	const paperHeight =
+		blocks.reduce((sum, block) => sum + block.height, 0) + PAPER_PADDING * 2;
+	const { width, height, brandScale } = imageSize(paperHeight);
+	const paper = {
+		left: MARGIN,
+		top: (MARGIN + HEADER_HEIGHT) * brandScale + TILT_ROOM,
+		width: paperWidth,
+		height: paperHeight,
+	};
+
+	// Sizing the canvas resets its context, so drawing starts clean.
+	canvas.width = Math.round(width * SCALE);
+	canvas.height = Math.round(height * SCALE);
 	context.scale(SCALE, SCALE);
 
 	context.fillStyle = theme.page;
-	context.fillRect(0, 0, WIDTH, height);
+	context.fillRect(0, 0, width, height);
+	// The brand is drawn at its base size and scaled into the picture's top
+	// corners and foot; the receipt sits in the middle at its own size.
+	context.save();
+	context.scale(brandScale, brandScale);
 	paintHeader(context, { logo, brand, theme });
-	paintSticker(context, { paper, blocks, theme });
 	context.textBaseline = "middle";
 	drawText(context, {
 		text: watermark,
 		x: WIDTH / 2,
-		y: height - FOOTER_HEIGHT / 2,
+		y: height / brandScale - FOOTER_HEIGHT / 2,
 		font: `800 17px ${theme.display}`,
 		color: theme.ink,
 		align: "center",
 	});
+	context.restore();
+	context.translate((width - WIDTH) / 2, 0);
+	paintSticker(context, { paper, blocks, theme });
 
 	return toPng(canvas);
+};
+
+/**
+ * The picture's size around a paper this tall. The receipt keeps its size;
+ * the background and the brand grow by `brandScale`, solved so a long receipt
+ * lands exactly on `MAX_RATIO`.
+ */
+export const imageSize = (
+	paperHeight: number,
+): { width: number; height: number; brandScale: number } => {
+	const receiptHeight = TILT_ROOM * 2 + paperHeight + STICKER_OFFSET;
+	const brandHeight = MARGIN + HEADER_HEIGHT + FOOTER_HEIGHT;
+	const brandScale = Math.max(
+		1,
+		receiptHeight / (MAX_RATIO * WIDTH - brandHeight),
+	);
+	return {
+		width: WIDTH * brandScale,
+		height: receiptHeight + brandHeight * brandScale,
+		brandScale,
+	};
 };
 
 const readTheme = (): Theme => {

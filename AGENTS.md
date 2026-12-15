@@ -71,6 +71,7 @@ handing work off.
 | `bills/bill-edits/` | paid marks and which taps ask first, settling, undo, the freeze once a payment is marked, limits and extras, ids, companions |
 | `bills/money/` | reading typed amounts (COP and USD), formatting, round trips |
 | `bills/receipt/` | someone's receipt as printed text: payments or «No pagó», ≈ and ×heads in the each column, expenses they missed, signed reasons, settling left out while short |
+| `bills/receipt-image/` | wrapping text to a width (spaces, words too long for a line), the picture's size: short receipts keep their width, long ones widen to 3:4 with the brand |
 | `bills/share-bill/` | share-link round trips (limits and extras too), old links, QR size, rejecting broken or hostile links, dropping paid marks that match no transfer |
 
 ## Non-negotiables
@@ -160,7 +161,7 @@ src/
 │  ├─ test-bill.ts        # test-only builder: bills written with names
 │  ├─ split-lines/        # the split's lines: limits and extras, companions, why a part moved, the row breakdown (+ test.ts)
 │  ├─ receipt/            # someone's breakdown as printed text, for the screen and the image (+ test.ts)
-│  ├─ receipt-image/      # draws a receipt as a branded PNG: frame (index), its lines (blocks), canvas helpers (paint)
+│  ├─ receipt-image/      # draws a receipt as a branded PNG: frame and size (index), its lines (blocks), canvas helpers (paint) (+ test.ts)
 │  ├─ people.ts           # findPerson (name + seat), billParticipants (people + companions), leftOutNames
 │  ├─ settle-status/      # where the settling stands, and the line under the settle button (+ test.ts)
 │  ├─ {bill-money,format-day,split-summary,write-error}.ts

@@ -1,6 +1,6 @@
 import { Share2Icon } from "lucide-react";
 import { useState } from "react";
-
+import { ReceiptImageSheet } from "@/bills/components/receipt-image-sheet";
 import type { Receipt } from "@/bills/receipt";
 import { drawReceipt } from "@/bills/receipt-image";
 import { app, type Locale } from "@/config/app";
@@ -9,8 +9,8 @@ import { getMessages, interpolate } from "@/i18n";
 import { Button } from "@/ui/button";
 
 /**
- * Draws the receipt as a PNG and hands it to the phone's share menu; where
- * the browser can't share files, it downloads instead.
+ * Draws the receipt as a PNG and hands it to the phone's share menu. Where the
+ * browser can't share files, or refuses to, the image opens in a sheet instead.
  */
 export const ShareReceiptButton = ({
 	receipt,
@@ -23,6 +23,7 @@ export const ShareReceiptButton = ({
 }) => {
 	const messages = getMessages(lang);
 	const [isDrawing, setIsDrawing] = useState(false);
+	const [unsharedImage, setUnsharedImage] = useState<File | null>(null);
 
 	const share = async () => {
 		setIsDrawing(true);
@@ -37,55 +38,67 @@ export const ShareReceiptButton = ({
 				interpolate(messages.bills.receiptFileName, { name }),
 				{ type: image.type },
 			);
-			await shareOrDownload({ file, title: receipt.title });
+			const isShared = await shareFile({ file, title: receipt.title });
+			if (!isShared) {
+				setUnsharedImage(file);
+			}
 		} finally {
 			setIsDrawing(false);
 		}
 	};
 
 	return (
-		<Button
-			aria-label={messages.bills.shareReceipt}
-			className="border-foreground"
-			disabled={isDrawing}
-			onClick={share}
-			variant="outline"
-		>
-			<Share2Icon aria-hidden="true" />
-			{messages.bills.shareReceiptShort}
-		</Button>
+		<>
+			<Button
+				aria-label={messages.bills.shareReceipt}
+				className="border-foreground"
+				disabled={isDrawing}
+				onClick={share}
+				variant="outline"
+			>
+				<Share2Icon aria-hidden="true" />
+				{messages.bills.shareReceiptShort}
+			</Button>
+			{unsharedImage ? (
+				<ReceiptImageSheet
+					file={unsharedImage}
+					lang={lang}
+					onClose={() => setUnsharedImage(null)}
+				/>
+			) : null}
+		</>
 	);
 };
 
-const shareOrDownload = async ({
+/** False when the browser can't share files or won't open its menu now. */
+const shareFile = async ({
 	file,
 	title,
 }: {
 	file: File;
 	title: string;
-}) => {
+}): Promise<boolean> => {
 	const canShareFile = navigator.canShare?.({ files: [file] }) ?? false;
 	if (!canShareFile) {
-		download(file);
-		return;
+		return false;
 	}
 	try {
 		await navigator.share({ files: [file], title });
+		return true;
 	} catch (error) {
-		// Closing the share menu is not a failure.
-		const isClosed =
-			error instanceof DOMException && error.name === "AbortError";
-		if (!isClosed) {
+		if (!(error instanceof DOMException)) {
 			throw error;
 		}
+		// Closing the menu is not a failure; Safari refuses when drawing took
+		// too long after the tap, so the sheet takes over.
+		const isClosed = error.name === "AbortError";
+		const isRefused = error.name === "NotAllowedError";
+		if (isClosed) {
+			return true;
+		}
+		if (isRefused) {
+			return false;
+		}
+		throw error;
 	}
-};
-
-const download = (file: File) => {
-	const url = URL.createObjectURL(file);
-	const link = document.createElement("a");
-	link.href = url;
-	link.download = file.name;
-	link.click();
-	URL.revokeObjectURL(url);
 };

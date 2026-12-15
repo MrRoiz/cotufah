@@ -362,6 +362,13 @@ export const es: Messages = {
 		shareReceipt: "Compartir como imagen",
 		shareReceiptShort: "Compartir",
 		receiptFileName: "recibo-{name}.png",
+		receiptImage: {
+			title: "¡Casi listo!",
+			hint: "Cópiala y pégala en el chat, o mantenla presionada para compartirla.",
+			copy: "Copiar imagen",
+			copied: "¡Copiada!",
+			download: "Descargar",
+		},
 		getsBack: "Le devuelven",
 		gotBack: "Ya le devolvieron",
 		alreadyPaid: "Ya pagó",

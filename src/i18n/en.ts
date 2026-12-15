@@ -356,6 +356,13 @@ export const en = {
 		shareReceipt: "Share as image",
 		shareReceiptShort: "Share",
 		receiptFileName: "{name}-receipt.png",
+		receiptImage: {
+			title: "Almost there!",
+			hint: "Copy it and paste it in the chat, or press and hold it to share it.",
+			copy: "Copy image",
+			copied: "Copied!",
+			download: "Download",
+		},
 		getsBack: "Gets back",
 		gotBack: "Got back",
 		alreadyPaid: "Paid",

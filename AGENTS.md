@@ -173,7 +173,7 @@ src/
 │  ├─ components/{payer-list,payer-card,paid-button,paid-count,reason-line}.tsx
 │  ├─ components/paid-check-sheet.tsx
 │  ├─ components/{balances-table,balance-row,balance-breakdown,share-table,adjust-sheet,settled-bill,share-bill-button}.tsx
-│  ├─ components/{receipt-paper,share-receipt-button,amount-chip}.tsx
+│  ├─ components/{receipt-paper,share-receipt-button,receipt-image-sheet,copy-image-button,amount-chip}.tsx
 │  ├─ hooks/{use-saved-bills,use-saved-bill,use-expense-draft,use-adjust-draft}.ts
 │  └─ screens/{bills-screen,bill-screen,settle-screen,bill-import-screen}.tsx
 ├─ landing/

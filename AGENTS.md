@@ -70,6 +70,7 @@ handing work off.
 | `bills/settle-status/` | the line under the settle button: transfers, what the limits leave short, then payments made once the split is frozen; the status line for a bill with every payment marked but still open |
 | `bills/bill-edits/` | paid marks and which taps ask first, settling, undo, the freeze once a payment is marked, limits and extras, ids, companions |
 | `bills/money/` | reading typed amounts (COP and USD), formatting, round trips |
+| `bills/receipt/` | someone's receipt as printed text: payments or «No pagó», ≈ and ×heads in the each column, expenses they missed, signed reasons, settling left out while short |
 | `bills/share-bill/` | share-link round trips (limits and extras too), old links, QR size, rejecting broken or hostile links, dropping paid marks that match no transfer |
 
 ## Non-negotiables
@@ -158,6 +159,8 @@ src/
 │  ├─ share-bill/         # deflate + base64url share payload (+ test.ts)
 │  ├─ test-bill.ts        # test-only builder: bills written with names
 │  ├─ split-lines/        # the split's lines: limits and extras, companions, why a part moved, the row breakdown (+ test.ts)
+│  ├─ receipt/            # someone's breakdown as printed text, for the screen and the image (+ test.ts)
+│  ├─ receipt-image/      # draws a receipt as a branded PNG: frame (index), its lines (blocks), canvas helpers (paint)
 │  ├─ people.ts           # findPerson (name + seat), billParticipants (people + companions), leftOutNames
 │  ├─ settle-status/      # where the settling stands, and the line under the settle button (+ test.ts)
 │  ├─ {bill-money,format-day,split-summary,write-error}.ts
@@ -170,6 +173,7 @@ src/
 │  ├─ components/{payer-list,payer-card,paid-button,paid-count,reason-line}.tsx
 │  ├─ components/paid-check-sheet.tsx
 │  ├─ components/{balances-table,balance-row,balance-breakdown,share-table,adjust-sheet,settled-bill,share-bill-button}.tsx
+│  ├─ components/{receipt-paper,share-receipt-button,amount-chip}.tsx
 │  ├─ hooks/{use-saved-bills,use-saved-bill,use-expense-draft,use-adjust-draft}.ts
 │  └─ screens/{bills-screen,bill-screen,settle-screen,bill-import-screen}.tsx
 ├─ landing/

@@ -1,6 +1,7 @@
 import { ChevronDownIcon } from "lucide-react";
 
 import { billMoney } from "@/bills/bill-money";
+import { AmountChip } from "@/bills/components/amount-chip";
 import { BalanceBreakdown } from "@/bills/components/balance-breakdown";
 import type { Bill, Person } from "@/bills/contract";
 import { coveredNames } from "@/bills/people";
@@ -95,16 +96,10 @@ export const BalanceRow = ({
 							<span className="sr-only">{messages.bills.noBalance}</span>
 						</span>
 					) : (
-						<span
-							className={cn(
-								"whitespace-nowrap font-extrabold",
-								balance.balance > 0 &&
-									"rounded-full border-2 border-foreground bg-accent-lime px-2 text-accent-ink",
-							)}
-						>
-							{balance.balance > 0 ? "+" : null}
-							{money(balance.balance)}
-						</span>
+						<BalanceAmount
+							amount={money(balance.balance)}
+							isOwed={balance.balance > 0}
+						/>
 					)}
 				</td>
 			</tr>
@@ -141,4 +136,18 @@ export const BalanceRow = ({
 			</tr>
 		</>
 	);
+};
+
+/** What someone gets back sits on a lime chip; what they owe stays plain. */
+const BalanceAmount = ({
+	amount,
+	isOwed,
+}: {
+	amount: string;
+	isOwed: boolean;
+}) => {
+	if (isOwed) {
+		return <AmountChip>+{amount}</AmountChip>;
+	}
+	return <span className="whitespace-nowrap font-extrabold">{amount}</span>;
 };

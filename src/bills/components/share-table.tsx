@@ -1,9 +1,6 @@
-import { billMoney } from "@/bills/bill-money";
-import type { Bill } from "@/bills/contract";
-import type { Balance } from "@/bills/settlement";
-import { shareRows } from "@/bills/split-lines";
+import type { ReceiptShareRow } from "@/bills/receipt";
 import type { Locale } from "@/config/app";
-import { getMessages, interpolate } from "@/i18n";
+import { getMessages } from "@/i18n";
 
 /**
  * Someone's part of every expense of the bill: how it was cut, what each
@@ -11,32 +8,13 @@ import { getMessages, interpolate } from "@/i18n";
  * saying so, so every expense of the bill is accounted for.
  */
 export const ShareTable = ({
-	bill,
-	balance,
+	rows,
 	lang,
 }: {
-	bill: Bill;
-	balance: Balance;
+	rows: ReceiptShareRow[];
 	lang: Locale;
 }) => {
 	const messages = getMessages(lang);
-	const money = billMoney(bill, lang);
-	const eachText = ({
-		each,
-		isEachExact,
-		heads,
-	}: {
-		each: number;
-		isEachExact: boolean;
-		heads: number;
-	}) => {
-		const amount = isEachExact
-			? money(each)
-			: interpolate(messages.bills.approxAmount, { amount: money(each) });
-		return heads > 1
-			? interpolate(messages.bills.eachTimes, { each: amount, count: heads })
-			: amount;
-	};
 
 	return (
 		<table className="w-full border-collapse border-border border-b text-right text-sm tabular-nums">
@@ -54,8 +32,8 @@ export const ShareTable = ({
 				</tr>
 			</thead>
 			<tbody>
-				{shareRows({ bill, balance, lang }).map((row) => (
-					<tr className="border-border border-t" key={row.expenseId}>
+				{rows.map((row) => (
+					<tr className="border-border border-t" key={row.key}>
 						<th className="py-2 text-left font-semibold" scope="row">
 							{row.name}
 							{row.isIn ? (
@@ -67,13 +45,13 @@ export const ShareTable = ({
 						{row.isIn ? (
 							<>
 								<td className="whitespace-nowrap py-2 pl-2 text-muted-foreground">
-									{eachText(row)}
+									{row.each}
 								</td>
-								<td className="py-2 pl-2 font-semibold">{money(row.amount)}</td>
+								<td className="py-2 pl-2 font-semibold">{row.amount}</td>
 							</>
 						) : (
 							<td className="py-2 pl-2 text-muted-foreground" colSpan={2}>
-								{messages.bills.notInExpense}
+								{row.note}
 							</td>
 						)}
 					</tr>

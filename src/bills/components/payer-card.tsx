@@ -42,7 +42,6 @@ export const PayerCard = ({
 				from,
 				to: findPerson(bill, transfer.toId).name,
 			})}
-			lang={lang}
 			onClick={() => onToggle(transfer)}
 		/>
 	);

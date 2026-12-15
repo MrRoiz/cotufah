@@ -257,7 +257,6 @@ export const es: Messages = {
 		allMarked:
 			"Todos los pagos están marcados. Desmarca uno para cambiar algo.",
 		pays: "{from} le paga a {to}",
-		paid: "Pagado",
 		paidLabel: "Pagado: {from} a {to}",
 		balancesTitle: "Cómo quedó cada uno",
 		columnPerson: "Persona",
@@ -345,7 +344,6 @@ export const es: Messages = {
 			other: "Porque {names} ponen de más",
 		},
 		paysMany: "{from} paga a {count} personas",
-		markPaid: "Marcar pagado",
 		paidCount: "{done} de {total} pagados",
 		allPaid: "Todo pagado",
 		tapToSeeWhy: "Toca para ver por qué",

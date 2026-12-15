@@ -1,4 +1,4 @@
-import { Share2Icon } from "lucide-react";
+import { Loader2Icon, Share2Icon } from "lucide-react";
 import { useState } from "react";
 import { ReceiptImageSheet } from "@/bills/components/receipt-image-sheet";
 import type { Receipt } from "@/bills/receipt";
@@ -49,15 +49,23 @@ export const ShareReceiptButton = ({
 
 	return (
 		<>
+			{/* While the image is drawn the spinner and its label speak for it. */}
 			<Button
-				aria-label={messages.bills.shareReceipt}
+				aria-busy={isDrawing}
+				aria-label={isDrawing ? undefined : messages.bills.shareReceipt}
 				className="border-foreground"
 				disabled={isDrawing}
 				onClick={share}
 				variant="outline"
 			>
-				<Share2Icon aria-hidden="true" />
-				{messages.bills.shareReceiptShort}
+				{isDrawing ? (
+					<Loader2Icon aria-hidden="true" className="animate-spin" />
+				) : (
+					<Share2Icon aria-hidden="true" />
+				)}
+				{isDrawing
+					? messages.bills.shareReceiptPreparing
+					: messages.bills.shareReceiptShort}
 			</Button>
 			{unsharedImage ? (
 				<ReceiptImageSheet

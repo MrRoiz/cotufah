@@ -355,6 +355,7 @@ export const en = {
 		receiptThanks: "Thanks for the night out!",
 		shareReceipt: "Share as image",
 		shareReceiptShort: "Share",
+		shareReceiptPreparing: "Preparing…",
 		receiptFileName: "{name}-receipt.png",
 		receiptImage: {
 			title: "Almost there!",

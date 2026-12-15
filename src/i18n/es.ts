@@ -361,6 +361,7 @@ export const es: Messages = {
 		receiptThanks: "¡Gracias por el parche!",
 		shareReceipt: "Compartir como imagen",
 		shareReceiptShort: "Compartir",
+		shareReceiptPreparing: "Preparando…",
 		receiptFileName: "recibo-{name}.png",
 		receiptImage: {
 			title: "¡Casi listo!",

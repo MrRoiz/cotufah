@@ -572,6 +572,7 @@ export const es: Messages = {
 		clockOf: "de {total}",
 		timeUp: "Se acabó el tiempo",
 		pause: "Pausa",
+		paused: "En pausa",
 		resume: "Seguir",
 		toVote: "Ya, a votar",
 		voteLabel: "Votación",

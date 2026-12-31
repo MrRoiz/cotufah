@@ -8,7 +8,6 @@ import {
 import { TimerRing } from "@/games/spy/components/timer-ring";
 import { DISCUSS_MS, DISCUSS_SECONDS } from "@/games/spy/rules";
 import { interpolate, type Messages } from "@/i18n";
-import { cn } from "@/lib/utils";
 import { Button } from "@/ui/button";
 
 export const DiscussPanel = ({
@@ -46,15 +45,14 @@ export const DiscussPanel = ({
 			<div className="flex flex-1 flex-col items-center justify-center gap-4">
 				<TimerRing
 					className="size-60"
+					messages={messages}
+					paused={paused}
 					remainingMs={remainingMs}
 					totalMs={DISCUSS_MS}
 					urgent={isUrgent}
 				>
 					<span
-						className={cn(
-							"font-display font-extrabold text-6xl tabular-nums leading-none",
-							isUrgent && "text-destructive",
-						)}
+						className="font-display font-extrabold text-6xl tabular-nums leading-none"
 						role="timer"
 					>
 						{formatClock(remaining)}

@@ -28,6 +28,7 @@ export const HandoffPanel = ({
 
 			<TimerRing
 				className="size-40"
+				messages={messages}
 				remainingMs={remainingMs}
 				totalMs={HANDOFF_MS}
 			>

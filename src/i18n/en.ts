@@ -567,6 +567,7 @@ export const en = {
 		clockOf: "of {total}",
 		timeUp: "Time is up",
 		pause: "Pause",
+		paused: "Paused",
 		resume: "Resume",
 		toVote: "Okay, let's vote",
 		voteLabel: "Vote",
